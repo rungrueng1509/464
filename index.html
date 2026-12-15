@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2563eb">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="สาย 464">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <title>ค้นหาทะเบียน สาย 464</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #f0f4f8;
+      margin: 0;
+      padding: 15px;
+      color: #2c3e50;
+    }
+    .container {
+      max-width: 500px;
+      margin: 0 auto;
+      background: #ffffff;
+      padding: 20px;
+      border-radius: 14px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.08);
+    }
+    h2 {
+      text-align: center;
+      color: #1e293b;
+      margin-bottom: 15px;
+      font-size: 1.4em;
+    }
+    .current-time-banner {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: white;
+      text-align: center;
+      padding: 10px;
+      border-radius: 8px;
+      font-weight: bold;
+      font-size: 1.1em;
+      margin-bottom: 15px;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.3);
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 15px;
+      margin-bottom: 15px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+    }
+    .card.suphan { border-left: 5px solid #3b82f6; }
+    .card.saraburi { border-left: 5px solid #10b981; }
+    .card.upload-section { border-left: 5px solid #f59e0b; background: #fffbeb; }
+    .card h3 {
+      margin-top: 0;
+      font-size: 1.1em;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    input[type="file"] {
+      width: 100%;
+      margin-bottom: 6px;
+      padding: 6px;
+      box-sizing: border-box;
+      background: white;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+    }
+    .hint {
+      font-size: 0.85em;
+      color: #d97706;
+      margin-bottom: 10px;
+      font-weight: bold;
+    }
+    button {
+      background-color: #2563eb;
+      color: white;
+      border: none;
+      padding: 10px 15px;
+      width: 100%;
+      border-radius: 6px;
+      font-size: 1em;
+      cursor: pointer;
+      font-weight: bold;
+      transition: background 0.2s;
+    }
+    button:hover { background-color: #1d4ed8; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .toggle-btn-sub {
+      background-color: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      padding: 8px 12px;
+      margin-top: 10px;
+      font-size: 0.9em;
+    }
+    .toggle-btn-sub:hover { background-color: #e2e8f0; }
+
+    .alert-btn {
+      background-color: #10b981;
+      color: white;
+      border: none;
+      padding: 2px 6px;
+      width: auto;
+      font-size: 0.75em;
+      border-radius: 4px;
+      cursor: pointer;
+      margin-left: 6px;
+      font-weight: normal;
+      vertical-align: middle;
+    }
+    .alert-btn:hover { background-color: #059669; }
+
+    #status, #alertMsg {
+      margin-top: 8px;
+      font-size: 0.9em;
+      text-align: center;
+      font-weight: bold;
+    }
+    .trip-line { margin: 8px 0; line-height: 1.6; font-size: 0.95em; }
+    .past-list-container {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed #cbd5e1;
+      display: none;
+    }
+    .past-item { font-size: 0.88em; color: #64748b; margin: 6px 0; }
+
+    .gps-box { margin-top: 20px; padding: 15px; border: 1px solid #4CAF50; border-radius: 8px; background: #f1f8e9; }
+    .gps-btn { background: #4CAF50; padding: 10px 18px; border-radius: 4px; }
+    .gps-btn:hover { background: #43a047; }
+    .err { color: #b91c1c; font-weight: bold; }
+    .warn { color: #b45309; }
+    .okc { color: #15803d; font-weight: bold; }
+    .sec-title { font-weight: bold; margin-top: 4px; }
+    .pwa-bar {
+      display: none;
+      margin-bottom: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      font-size: 0.88em;
+      color: #1e3a8a;
+    }
+    .pwa-install-btn {
+      margin-top: 8px;
+      padding: 7px 12px;
+      font-size: 0.88em;
+      background: #1d4ed8;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h2>🚍 ค้นหาทะเบียน สาย 464</h2>
+
+    <div id="pwaInstallBanner" class="pwa-bar">
+      <div>📲 ติดตั้งเป็นแอปบนหน้าจอหลักเพื่อเปิดใช้งานได้สะดวกขึ้น</div>
+      <button id="pwaInstallBtn" type="button" class="pwa-install-btn">ติดตั้งแอปสาย 464</button>
+    </div>
+
+    <div id="currentTimeBanner" class="current-time-banner">
+      🚍 เที่ยวรถปัจจุบัน (กำลังโหลด...)
+    </div>
+
+    <div id="alertMsg"></div>
+
+    <!-- 📷 ส่วนอัปโหลดตารางเดินรถ -->
+    <div class="card upload-section">
+      <h3>📸 อัปโหลดตารางเดินรถวันนี้</h3>
+      <input type="file" id="scheduleFiles" accept="image/*" multiple>
+      <div class="hint">💡 สามารถกดเลือกไฟล์ภาพพร้อมกัน 2 รูป (รูปซ้ายและขวา) ได้เลยครับ</div>
+      <button id="uploadScheduleBtn" type="button" onclick="uploadSchedule()">อัปเดตตาราง</button>
+      <div id="status"></div>
+    </div>
+
+    <!-- 📍 ฝั่งสุพรรณบุรี -->
+    <div class="card suphan">
+      <h3>📍 ฝั่งสุพรรณบุรี</h3>
+      <div id="suphan-container" class="trip-line">กำลังโหลดข้อมูล...</div>
+      <button id="toggleSuphanBtn" type="button" class="toggle-btn-sub" onclick="toggleSidePast('suphan')">
+        👁️ ดูเที่ยวรถสุพรรณบุรีที่ผ่านไปแล้ว
+      </button>
+      <div id="suphan-past-container" class="past-list-container">
+        <div style="font-weight: bold; font-size: 0.9em; color: #475569; margin-bottom: 4px;">⏳ รอบเวลาที่ให้บริการแล้ว (สุพรรณบุรี):</div>
+        <div id="suphan-past-list"></div>
+      </div>
+    </div>
+
+    <!-- 📍 ฝั่งสระบุรี -->
+    <div class="card saraburi">
+      <h3>📍 ฝั่งสระบุรี</h3>
+      <div id="saraburi-container" class="trip-line">กำลังโหลดข้อมูล...</div>
+      <button id="toggleSaraburiBtn" type="button" class="toggle-btn-sub" onclick="toggleSidePast('saraburi')">
+        👁️ ดูเที่ยวรถสระบุรีที่ผ่านไปแล้ว
+      </button>
+      <div id="saraburi-past-container" class="past-list-container">
+        <div style="font-weight: bold; font-size: 0.9em; color: #475569; margin-bottom: 4px;">⏳ รอบเวลาที่ให้บริการแล้ว (สระบุรี):</div>
+        <div id="saraburi-past-list"></div>
+      </div>
+    </div>
+
+    <!-- 📍 โซนตรวจสอบพิกัด GPS ตามเส้นทาง และ ETA -->
+    <div class="gps-box">
+      <h3 style="margin-top: 0; color: #2e7d32;">🔍 ตรวจสอบตำแหน่งรถและระยะทางจากภาพ GPS</h3>
+
+      <div style="margin-bottom: 12px;">
+        <label style="font-weight: bold; display: block; margin-bottom: 5px;">เลือกฝั่งจุดรอของคุณ:</label>
+        <select id="targetSideSelect" style="padding: 8px; width: 100%; border-radius: 4px; border: 1px solid #ccc; font-size: 14px;">
+          <option value="suphan">📌 ฝั่งสุพรรณบุรี (จุดรอของคุณ)</option>
+          <option value="saraburi">📌 ฝั่งสระบุรี (จุดรอของคุณ)</option>
+        </select>
+      </div>
+
+      <label style="font-weight: bold; display: block; margin-bottom: 5px;">อัปโหลดรูปภาพหน้าจอ DLT GPS:</label>
+      <input type="file" id="gpsImageInput" accept="image/*" style="margin-bottom: 12px; display: block;">
+
+      <button id="gpsCheckBtn" type="button" class="gps-btn" onclick="handleUploadGPSImage()">
+        🚀 ตรวจสอบพิกัด ระยะทาง และเวลา
+      </button>
+
+      <div id="gpsResultText" style="margin-top: 15px; font-size: 14px; color: #333; line-height: 1.6;"></div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+
+  <script src="gas-shim.js"></script>
+
+  <script>
+    // ===================== PWA Setup =====================
+    var deferredInstallPrompt = null;
+
+    window.addEventListener("beforeinstallprompt", function (e) {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      var banner = document.getElementById("pwaInstallBanner");
+      if (banner) banner.style.display = "block";
+    });
+
+    window.addEventListener("appinstalled", function () {
+      deferredInstallPrompt = null;
+      var banner = document.getElementById("pwaInstallBanner");
+      if (banner) banner.style.display = "none";
+    });
+
+    (function initPwa() {
+      var installBtn = document.getElementById("pwaInstallBtn");
+      if (installBtn) {
+        installBtn.addEventListener("click", function () {
+          if (!deferredInstallPrompt) return;
+          deferredInstallPrompt.prompt();
+          deferredInstallPrompt.userChoice.finally(function () {
+            deferredInstallPrompt = null;
+            var banner = document.getElementById("pwaInstallBanner");
+            if (banner) banner.style.display = "none";
+          });
+        });
+      }
+
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("sw.js").catch(function () {});
+      }
+    })();
+
+    // ===================== ตั้งค่า =====================
+    var TARGETS = {
+      suphan:   { name: "ฝั่งสุพรรณบุรี", lat: 14.579401, lon: 100.288170, routeSide: "สุพรรณบุรี", stopSequence: null },
+      saraburi: { name: "ฝั่งสระบุรี",   lat: 14.593648, lon: 100.450982, routeSide: "สระบุรี",   stopSequence: null }
+    };
+    var NEAR_KM = 3;
+    var GPS_STALE_MIN = 10;
+    var OFF_ROUTE_M = 200;
+    var GPS_WATCHDOG_MS = 90000;
+    var SCHEDULE_WATCHDOG_MS = 120000;
+    var REFRESH_MS = 60000;
+
+    // ===================== ฟังก์ชันช่วย =====================
+    function $(id) { return document.getElementById(id); }
+
+    function esc(value) {
+      return String(value == null ? "" : value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function fmtDuration(minutes) {
+      minutes = Math.max(0, Math.ceil(Number(minutes) || 0));
+      if (minutes >= 60) {
+        return Math.floor(minutes / 60) + " ชั่วโมง " + (minutes % 60) + " นาที";
+      }
+      return minutes + " นาที";
+    }
+
+    function fmtMeters(m) {
+      m = Number(m);
+      if (!isFinite(m)) return "ไม่ทราบระยะ";
+      return m >= 1000 ? (m / 1000).toFixed(1) + " กม." : Math.round(m) + " ม.";
+    }
+
+    function errText(e) {
+      return (e && e.message) ? e.message : String(e || "ไม่ทราบสาเหตุ");
+    }
+
+    function setStatus(el, color, text) {
+      el.style.color = color;
+      el.textContent = text;
+    }
+
+    function setBusy(btn, busy, busyText) {
+      if (!btn) return;
+      if (busy) {
+        if (!btn.dataset.label) btn.dataset.label = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = busyText || "กำลังทำงาน...";
+      } else {
+        btn.disabled = false;
+        if (btn.dataset.label) btn.textContent = btn.dataset.label;
+      }
+    }
+
+    function readFileAsDataURL(file) {
+      return new Promise(function (resolve, reject) {
+        var reader = new FileReader();
+        reader.onload = function (e) { resolve(e.target.result); };
+        reader.onerror = function () { reject(new Error("อ่านไฟล์ภาพไม่ได้")); };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function prepareImage(file, maxSide) {
+      return new Promise(function (resolve, reject) {
+        var url = URL.createObjectURL(file);
+        var img = new Image();
+        img.onload = function () {
+          try {
+            var w = img.naturalWidth, h = img.naturalHeight;
+            var scale = Math.min(1, maxSide / Math.max(w, h));
+            var okType = /^image\/(jpeg|png|webp)$/i.test(file.type);
+            if (scale === 1 && okType && file.size <= 1500000) {
+              URL.revokeObjectURL(url);
+              readFileAsDataURL(file).then(resolve, reject);
+              return;
+            }
+            var canvas = document.createElement("canvas");
+            canvas.width = Math.round(w * scale);
+            canvas.height = Math.round(h * scale);
+            var ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            URL.revokeObjectURL(url);
+            resolve(canvas.toDataURL("image/jpeg", 0.85));
+          } catch (err) {
+            URL.revokeObjectURL(url);
+            readFileAsDataURL(file).then(resolve, reject);
+          }
+        };
+        img.onerror = function () {
+          URL.revokeObjectURL(url);
+          readFileAsDataURL(file).then(resolve, reject);
+        };
+        img.src = url;
+      });
+    }
+
+    function gpsAgeMinutes(timeStr) {
+      var m = String(timeStr || "").match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
+      if (!m) return null;
+      var year = Number(m[1]);
+      if (year > 2400) year -= 543;
+      var utc = Date.UTC(year, Number(m[2]) - 1, Number(m[3]), Number(m[4]) - 7, Number(m[5]), Number(m[6] || 0));
+      if (!isFinite(utc)) return null;
+      return (Date.now() - utc) / 60000;
+    }
+
+    // ===================== นาฬิกา =====================
+    function updateClock() {
+      var now = new Date();
+      var hours = String(now.getHours()).padStart(2, "0");
+      var minutes = String(now.getMinutes()).padStart(2, "0");
+      $("currentTimeBanner").textContent = "🚍 เที่ยวรถปัจจุบัน (" + hours + ":" + minutes + ")";
+    }
+    setInterval(updateClock, 10000);
+    updateClock();
+
+    // ===================== ปุ่มดูเที่ยวที่ผ่านไปแล้ว =====================
+    var pastVisible = { suphan: false, saraburi: false };
+
+    function toggleSidePast(side) {
+      var thai = side === "suphan" ? "สุพรรณบุรี" : "สระบุรี";
+      var btn = $(side === "suphan" ? "toggleSuphanBtn" : "toggleSaraburiBtn");
+      var box = $(side + "-past-container");
+      pastVisible[side] = !pastVisible[side];
+      if (pastVisible[side]) {
+        btn.textContent = "🙈 ปิดรายการเที่ยวรถ" + thai + "ที่ผ่านไปแล้ว";
+        btn.style.backgroundColor = "#fee2e2";
+        btn.style.color = "#b91c1c";
+        box.style.display = "block";
+      } else {
+        btn.textContent = "👁️ ดูเที่ยวรถ" + thai + "ที่ผ่านไปแล้ว";
+        btn.style.backgroundColor = "#f1f5f9";
+        btn.style.color = "#334155";
+        box.style.display = "none";
+      }
+    }
+
+    // ===================== ตั้งแจ้งเตือน Discord / LINE =====================
+    function addAlert(origin, sideNum, departure, arrival, arrMinutes) {
+      var triggerMins = arrMinutes - 5;
+      var trigH = String(Math.floor(triggerMins / 60) % 24).padStart(2, "0");
+      var trigM = String(triggerMins % 60).padStart(2, "0");
+
+      var confirmText = "🔔 ยืนยันการตั้งแจ้งเตือน?\n\n📍 เส้นทาง: " + origin +
+        "\n🔢 เบอร์ข้างรถ: " + sideNum +
+        "\n⏰ ออกเวลา: " + departure + " น. (ถึง " + arrival + " น.)" +
+        "\n\nระบบจะแจ้งเตือนตอนเวลา " + trigH + ":" + trigM + " น. (ก่อนถึง 5 นาที)";
+
+      if (!confirm(confirmText)) return;
+
+      var msgDiv = $("alertMsg");
+      setStatus(msgDiv, "#2563eb", "⏳ กำลังบันทึกการตั้งแจ้งเตือน...");
+
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (res && res.success) {
+            setStatus(msgDiv, "green", "✅ " + res.message);
+          } else {
+            setStatus(msgDiv, "red", "❌ " + ((res && (res.error || res.message)) || "ตั้งแจ้งเตือนไม่สำเร็จ"));
+          }
+          setTimeout(function () { msgDiv.textContent = ""; }, 4000);
+        })
+        .withFailureHandler(function (err) {
+          setStatus(msgDiv, "red", "❌ ตั้งแจ้งเตือนไม่สำเร็จ: " + errText(err));
+          setTimeout(function () { msgDiv.textContent = ""; }, 6000);
+        })
+        .setTripAlert(origin, sideNum, departure, arrival, arrMinutes);
+    }
+
+    document.addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest(".alert-btn") : null;
+      if (!b) return;
+      addAlert(b.dataset.origin, b.dataset.sideNum, b.dataset.dep, b.dataset.arr, Number(b.dataset.arrMin));
+    });
+
+    // ===================== แสดงตารางเดินรถ =====================
+    function tripHtml(label, style, t, withArrival) {
+      return '<div style="' + style + '">' + label + " เบอร์ " + esc(t.sideNum) + " (" + esc(t.plate) + ") - ออก " +
+        esc(t.departure) + " น." + (withArrival ? " (ถึง " + esc(t.arrival) + ")" : "") + "</div>";
+    }
+
+    function renderSide(side, thai, data) {
+      var box = $(side + "-container");
+      var pastBox = $(side + "-past-list");
+
+      if (!data) {
+        box.textContent = "ยังไม่มีตารางเดินรถวันนี้ (อัปโหลดตารางด้านบน)";
+        pastBox.innerHTML = '<div class="past-item">ไม่มีข้อมูล</div>';
+        return;
+      }
+
+      var html = "";
+      if (data.previous) html += tripHtml("⏳ เที่ยวก่อนหน้า:", "color: #64748b;", data.previous, true);
+      if (data.latest) html += tripHtml("🚀 เพิ่งออก:", "color: #dc2626; font-weight: bold;", data.latest, true);
+      if (data.next) html += tripHtml("⏰ เที่ยวถัดไป:", "color: #059669; font-weight: bold; margin-top: 4px;", data.next, false);
+      if (html) box.innerHTML = html; else box.textContent = "ไม่มีข้อมูลเที่ยวรถ";
+
+      var pastHtml = "";
+      if (data.allPast && data.allPast.length > 0) {
+        data.allPast.forEach(function (t) {
+          pastHtml += '<div class="past-item">• เบอร์ ' + esc(t.sideNum) + " (" + esc(t.plate) + ") - ออก " + esc(t.departure) +
+            " น. (ถึง " + esc(t.arrival) + ') <button type="button" class="alert-btn"' +
+            ' data-origin="ฝั่ง' + thai + '"' +
+            ' data-side-num="' + esc(t.sideNum) + '"' +
+            ' data-dep="' + esc(t.departure) + '"' +
+            ' data-arr="' + esc(t.arrival) + '"' +
+            ' data-arr-min="' + esc(t.arrMinutes) + '">🔔 ตั้งเตือน</button></div>';
+        });
+      } else {
+        pastHtml = '<div class="past-item">ไม่มีเที่ยวรถที่ผ่านไปแล้วในวันนี้</div>';
+      }
+      pastBox.innerHTML = pastHtml;
+    }
+
+    var SCHEDULE_CACHE_KEY = "live_schedule_v1";
+
+    function saveScheduleCache(res) {
+      try {
+        localStorage.setItem(SCHEDULE_CACHE_KEY, JSON.stringify({ t: Date.now(), d: new Date().toDateString(), v: res }));
+      } catch (e) {}
+    }
+
+    // แสดงข้อมูลรอบล่าสุดที่เก็บไว้ในเครื่องทันทีตอนเปิดแอป (เฉพาะของวันนี้) กันหน้าว่างระหว่างรอเซิร์ฟเวอร์
+    function showCachedSchedule() {
+      try {
+        var raw = localStorage.getItem(SCHEDULE_CACHE_KEY);
+        if (!raw) return;
+        var o = JSON.parse(raw);
+        if (!o || o.d !== new Date().toDateString() || !o.v) return;
+        renderSide("suphan", "สุพรรณบุรี", o.v.suphan);
+        renderSide("saraburi", "สระบุรี", o.v.saraburi);
+      } catch (e) {}
+    }
+
+    function loadLiveSchedule() {
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res) { res = { suphan: null, saraburi: null }; }
+          saveScheduleCache(res);
+          renderSide("suphan", "สุพรรณบุรี", res.suphan);
+          renderSide("saraburi", "สระบุรี", res.saraburi);
+        })
+        .withFailureHandler(function (err) {
+          if (navigator.onLine === false) return; // ออฟไลน์: คงข้อมูลที่แสดงอยู่ไว้
+          $("suphan-container").textContent = "โหลดตารางไม่สำเร็จ: " + errText(err);
+          $("saraburi-container").textContent = "โหลดตารางไม่สำเร็จ: " + errText(err);
+        })
+        .getLiveSchedule();
+    }
+
+    // ===================== อัปโหลดตารางเดินรถ =====================
+    var scheduleBusy = false;
+
+    function uploadSchedule() {
+      if (scheduleBusy) return;
+
+      var fileInput = $("scheduleFiles");
+      var statusDiv = $("status");
+      var btn = $("uploadScheduleBtn");
+      var files = Array.prototype.slice.call(fileInput.files);
+
+      if (files.length === 0) {
+        setStatus(statusDiv, "red", "❌ กรุณาเลือกไฟล์ภาพอย่างน้อย 1 รูปครับ");
+        return;
+      }
+      if (files.length > 4) {
+        setStatus(statusDiv, "red", "❌ เลือกรูปได้ไม่เกิน 4 รูปครับ");
+        return;
+      }
+
+      scheduleBusy = true;
+      setBusy(btn, true, "กำลังอัปเดต...");
+      setStatus(statusDiv, "#2563eb", "⏳ กำลังเตรียมรูปภาพ (" + files.length + " รูป)...");
+
+      var finished = false;
+      var started = Date.now();
+      var timer = setInterval(function () {
+        if (finished) return;
+        var s = Math.round((Date.now() - started) / 1000);
+        setStatus(statusDiv, "#2563eb", "⏳ กำลังให้ AI ประมวลผล... " + s + " วินาที");
+      }, 1000);
+
+      function end() {
+        finished = true;
+        clearTimeout(watchdog);
+        clearInterval(timer);
+        scheduleBusy = false;
+        setBusy(btn, false);
+      }
+
+      var watchdog = setTimeout(function () {
+        if (finished) return;
+        end();
+        setStatus(statusDiv, "#b45309", "⚠️ ใช้เวลานานผิดปกติ ตารางอาจอัปเดตแล้ว กำลังโหลดข้อมูลล่าสุด หากยังไม่ถูกต้องให้กดอัปเดตอีกครั้ง");
+        loadLiveSchedule();
+      }, SCHEDULE_WATCHDOG_MS);
+
+      Promise.all(files.map(function (f) { return prepareImage(f, 1800); }))
+        .then(function (images) {
+          if (finished) return;
+          google.script.run
+            .withSuccessHandler(function (result) {
+              if (finished) return;
+              end();
+              if (result && result.success) {
+                setStatus(statusDiv, "green", "✅ " + result.message);
+                loadLiveSchedule();
+              } else {
+                setStatus(statusDiv, "red", "❌ ผิดพลาด: " + ((result && result.error) || "ไม่ทราบสาเหตุ"));
+              }
+            })
+            .withFailureHandler(function (err) {
+              if (finished) return;
+              end();
+              setStatus(statusDiv, "red", "❌ เกิดข้อผิดพลาด: " + errText(err));
+            })
+            .processScheduleImages(images);
+        })
+        .catch(function (err) {
+          if (finished) return;
+          end();
+          setStatus(statusDiv, "red", "❌ " + errText(err));
+        });
+    }
+
+    // ===================== ตรวจสอบภาพ GPS: ตำแหน่งตามเส้นทาง + ETA =====================
+    var gpsRequestId = 0;
+
+    function renderGps(state, target) {
+      var g = state.gps;
+      var h = '<div style="line-height:1.9;">';
+
+      h += "<b>🚐 ป้ายทะเบียนรถ:</b><br>" +
+        '<span style="color:#d81b60;font-size:18px;font-weight:bold;">' + esc(g.plate) + "</span><br>";
+      h += "<b>🚀 ความเร็ว GPS:</b> " + esc(g.speed == null ? "ไม่ระบุ" : g.speed + " km/h") + "<br>";
+      h += "<b>⏱️ เวลาอัปเดต GPS:</b> " + esc(g.time) + "<br>";
+      var age = gpsAgeMinutes(g.time);
+      if (age !== null && age > GPS_STALE_MIN) {
+        h += '<span class="warn">⚠️ ข้อมูลตำแหน่งนี้เก่า ' + fmtDuration(age) +
+          " แล้ว ตำแหน่งรถตอนนี้อาจต่างจากในภาพ</span><br>";
+      }
+      h += "<b>📍 พิกัดรถล่าสุด:</b> (" + esc(g.lat) + ", " + esc(g.lon) + ")<br>";
+      h += "<b>🛣️ ตำแหน่งปัจจุบัน:</b><br>" + esc(g.address || "ไม่พบชื่อถนน") + "<hr>";
+
+      h += '<div class="sec-title">🧭 ตำแหน่งตามเส้นทาง</div>';
+      var t = state.track;
+      if (t && t.success) {
+        h += "🚏 ผ่านจุดล่าสุด: " + esc(t.lastPassed || "ยังไม่ผ่านจุดใด") + "<br>";
+        if (t.nextStop) {
+          h += "➡️ จุดถัดไป: <b>" + esc(t.nextStop) + "</b>" +
+            (t.nextSequence != null ? " (ลำดับ " + esc(t.nextSequence) + ")" : "") +
+            " อีก " + fmtMeters(t.distanceMeters) + "<br>";
+        } else {
+          h += '<span class="okc">✅ ผ่านจุดจอดครบทุกจุดแล้ว</span><br>';
+        }
+        if (t.totalStops != null) {
+          h += "📋 จุดจอดที่เหลือ: " + esc(t.remainingStops) + " จาก " + esc(t.totalStops) + " จุด<br>";
+        }
+        if (t.distanceFromRoad != null && Number(t.distanceFromRoad) > OFF_ROUTE_M) {
+          h += '<span class="warn">⚠️ ตำแหน่งนี้ห่างจากแนวเส้นทาง ' + fmtMeters(t.distanceFromRoad) + " ผลอาจคลาดเคลื่อน</span><br>";
+        }
+        if (t.ignored) {
+          h += '<span class="warn">ℹ️ ภาพนี้เก่ากว่าข้อมูลล่าสุดที่ระบบมี จึงคงสถานะจุดจอดเดิมไว้</span><br>';
+        }
+        if (t.offRoute || t.suspiciousJump || t.ambiguous) {
+          h += '<span class="warn">⚠️ ' + esc(t.message) + "</span><br>";
+        }
+        if (t.startedNewTrip) {
+          h += "🔄 เริ่มติดตามเที่ยวใหม่<br>";
+        }
+      } else if (t) {
+        h += '<span class="warn">⚠️ ' + esc(t.error || "ติดตามตำแหน่งตามเส้นทางไม่สำเร็จ") + "</span><br>";
+      } else if (state.trackErr) {
+        h += '<span class="warn">⚠️ ติดตามตำแหน่งตามเส้นทางไม่สำเร็จ: ' + esc(state.trackErr) + "</span><br>";
+      } else {
+        h += "⏳ กำลังตรวจตำแหน่งตามเส้นทาง...<br>";
+      }
+      h += "<hr>";
+
+      h += '<div class="sec-title">🎯 จุดหมาย: ' + esc(target.name) + "</div>";
+      var r = state.route;
+      var straight = null;
+      if (r && r.success) {
+        var roadKm = Number(r.distanceKm);
+        straight = Number(r.straightDistanceKm);
+        var mins = Number(r.durationMinutes);
+        if (!isFinite(roadKm) || !isFinite(straight) || !isFinite(mins)) {
+          h += '<span class="err">❌ ข้อมูลระยะทางหรือเวลาไม่ถูกต้อง</span><br>';
+          straight = null;
+        } else {
+          h += "<b>📏 ระยะทางตามถนน:</b> " + roadKm.toFixed(2) + " กม.<br>";
+          h += "<b>📐 ระยะห่างเส้นตรง:</b> " + straight.toFixed(2) + " กม.<br>";
+          h += "<b>⏳ เวลาที่คาดว่าจะเดินทาง:</b> " + fmtDuration(mins) + "<br>";
+          h += "<b>🕒 เวลาที่คาดว่าจะถึง:</b><br>" +
+            '<span style="color:#e65100;font-size:25px;font-weight:bold;">' + esc(r.eta) + " น.</span><br>";
+          if (r.trafficStatus) h += "<b>📊 สถานะการคำนวณ:</b> " + esc(r.trafficStatus) + "<br>";
+          if (r.nextSteps && r.nextSteps.length > 0) {
+            h += "<hr><b>🧭 เส้นทางข้างหน้า</b><br>";
+            for (var i = 0; i < r.nextSteps.length; i++) {
+              h += (i + 1) + ". " + esc(r.nextSteps[i]) + "<br>";
+            }
+          }
+        }
+      } else if (r) {
+        h += '<span class="err">❌ คำนวณเส้นทางไม่สำเร็จ: ' + esc(r.error || "ไม่พบเส้นทาง") + "</span><br>";
+      } else if (state.routeErr) {
+        h += '<span class="err">❌ คำนวณเส้นทางไม่สำเร็จ: ' + esc(state.routeErr) + "</span><br>";
+      } else {
+        h += "⏳ กำลังคำนวณ ETA...<br>";
+      }
+
+      var verdict = "";
+      if (state.pending === 0) {
+        var passed = false;
+        if (target.stopSequence != null && t && t.success) {
+          passed = (t.nextSequence == null) ? true : Number(t.nextSequence) > Number(target.stopSequence);
+        }
+        if (passed) {
+          verdict = '<span style="color:#c2410c;font-size:16px;font-weight:bold;">❌ รถคันนี้ (' + esc(g.plate) + ") ผ่านจุดรอของคุณไปแล้วครับ</span>";
+        } else if (straight !== null && straight <= NEAR_KM) {
+          verdict = '<span style="color:#d32f2f;font-size:16px;font-weight:bold;">⚠️ รถคันนี้ (' + esc(g.plate) + ") เข้ามาในระยะ " + NEAR_KM + " กม. แล้ว! เตรียมตัวออกมารอได้เลยครับ</span>";
+        } else if (straight !== null) {
+          verdict = '<span style="color:#1976d2;">ℹ️ รถยังอยู่นอกรัศมีแจ้งเตือน (ห่างเส้นตรง ' + straight.toFixed(2) + " กม.)</span>";
+        }
+      }
+      if (verdict) h += "<hr>" + verdict;
+
+      h += "</div>";
+      $("gpsResultText").innerHTML = h;
+    }
+
+    function handleUploadGPSImage() {
+      var fileInput = $("gpsImageInput");
+      var out = $("gpsResultText");
+      var btn = $("gpsCheckBtn");
+
+      if (!fileInput || fileInput.files.length === 0) {
+        out.innerHTML = '<span class="err">❌ กรุณาเลือกรูปภาพหน้าจอ DLT GPS ก่อนครับ</span>';
+        return;
+      }
+      var target = TARGETS[$("targetSideSelect").value];
+      if (!target) {
+        out.innerHTML = '<span class="err">❌ กรุณาเลือกจุดรอของคุณ</span>';
+        return;
+      }
+
+      var myId = ++gpsRequestId;
+      var finished = false;
+      function alive() { return myId === gpsRequestId && !finished; }
+      function finish() {
+        if (finished) return;
+        finished = true;
+        clearTimeout(watchdog);
+        setBusy(btn, false);
+      }
+
+      setBusy(btn, true, "กำลังตรวจสอบ...");
+      out.textContent = "⏳ กำลังเตรียมรูปภาพ...";
+
+      var watchdog = setTimeout(function () {
+        if (!alive()) return;
+        gpsRequestId++;
+        finish();
+        out.innerHTML = '<span class="err">⚠️ ใช้เวลานานผิดปกติ กรุณากดตรวจสอบอีกครั้ง (ถ้าเป็นซ้ำ ลองรูปที่เล็กลง)</span>';
+      }, GPS_WATCHDOG_MS);
+
+      prepareImage(fileInput.files[0], 1600)
+        .then(function (dataUrl) {
+          if (!alive()) return;
+          out.textContent = "⏳ AI กำลังอ่านข้อมูลจากภาพ GPS...";
+
+          google.script.run
+            .withSuccessHandler(function (res) {
+              if (!alive()) return;
+              if (!res || !res.success) {
+                out.innerHTML = '<span class="err">❌ อ่านข้อมูล GPS ไม่สำเร็จ: ' + esc(res ? res.error : "ไม่พบข้อมูล") + "</span>";
+                finish();
+                return;
+              }
+
+              var state = { gps: res, track: null, route: null, trackErr: null, routeErr: null, pending: 2 };
+              renderGps(state, target);
+
+              function settle() {
+                state.pending--;
+                renderGps(state, target);
+                if (state.pending === 0) finish();
+              }
+
+              google.script.run
+                .withSuccessHandler(function (track) { if (!alive()) return; state.track = track || { success: false, error: "ไม่พบข้อมูล" }; settle(); })
+                .withFailureHandler(function (err) { if (!alive()) return; state.trackErr = errText(err); settle(); })
+                .updateRouteTracking(res.plate, res.lat, res.lon, target.routeSide, res.time);
+
+              google.script.run
+                .withSuccessHandler(function (route) { if (!alive()) return; state.route = route || { success: false, error: "ไม่พบข้อมูล" }; settle(); })
+                .withFailureHandler(function (err) { if (!alive()) return; state.routeErr = errText(err); settle(); })
+                .calculateRouteETAFromGPS(res.lat, res.lon, target.lat, target.lon, target.name);
+            })
+            .withFailureHandler(function (err) {
+              if (!alive()) return;
+              out.innerHTML = '<span class="err">❌ ระบบล้มเหลว: ' + esc(errText(err)) + "</span>";
+              finish();
+            })
+            .parseGPSImageWithAI(dataUrl);
+        })
+        .catch(function (err) {
+          if (!alive()) return;
+          out.innerHTML = '<span class="err">❌ ' + esc(errText(err)) + "</span>";
+          finish();
+        });
+    }
+
+    // ===================== เริ่มทำงาน =====================
+    window.onload = function () {
+      showCachedSchedule();
+      loadLiveSchedule();
+      setInterval(function () {
+        if (!document.hidden) loadLiveSchedule();
+      }, REFRESH_MS);
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden) { updateClock(); loadLiveSchedule(); }
+      });
+    };
+  </script>
+</body>
+</html>
