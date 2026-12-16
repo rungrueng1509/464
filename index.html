@@ -318,13 +318,11 @@
     <div class="gps-box">
       <h3 style="margin-top: 0; color: #2e7d32;">🔍 ตรวจสอบตำแหน่งรถและระยะทางจากภาพ GPS</h3>
 
-      <div style="margin-bottom: 12px;">
-        <label style="font-weight: bold; display: block; margin-bottom: 5px;">เลือกฝั่งจุดรอของคุณ:</label>
-        <select id="targetSideSelect" style="padding: 8px; width: 100%; border-radius: 4px; border: 1px solid #ccc; font-size: 14px;">
-          <option value="suphan">📌 ฝั่งสุพรรณบุรี (จุดรอของคุณ)</option>
-          <option value="saraburi">📌 ฝั่งสระบุรี (จุดรอของคุณ)</option>
-        </select>
-      </div>
+      <select id="targetSideSelect" style="display: none;">
+        <option value="suphan">suphan</option>
+        <option value="saraburi">saraburi</option>
+      </select>
+      <div id="gpsSideNote" style="margin-bottom: 12px; font-size: 0.9em; color: #166534; background: #dcfce7; border-radius: 6px; padding: 6px 10px;"></div>
 
       <label style="font-weight: bold; display: block; margin-bottom: 5px;">อัปโหลดรูปภาพหน้าจอ DLT GPS:</label>
       <input type="file" id="gpsImageInput" accept="image/*" style="margin-bottom: 12px; display: block;">
@@ -640,6 +638,8 @@
       if (!strip || !box) return;
 
       var thai = SIDE_THAI[activeSide];
+      $("targetSideSelect").value = activeSide;
+      $("gpsSideNote").textContent = "📌 ตรวจตำแหน่งสำหรับ " + TARGETS[activeSide].name + " (ตามแท็บที่เลือกด้านบน)";
 
       Array.prototype.forEach.call(document.querySelectorAll(".side-tab"), function (b) {
         b.classList.toggle("active", b.dataset.side === activeSide);
