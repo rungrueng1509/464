@@ -157,6 +157,74 @@
       font-size: 0.88em;
       background: #1d4ed8;
     }
+
+    /* ===== แถบสลับฝั่ง + กระดานเที่ยววิ่ง ===== */
+    .side-tabs {
+      display: flex;
+      border-radius: 10px 10px 0 0;
+      overflow: hidden;
+      border: 1px solid #cbd5e1;
+      border-bottom: none;
+    }
+    .side-tab {
+      flex: 1;
+      width: auto;
+      border-radius: 0;
+      background: #e5e7eb;
+      color: #94a3b8;
+      padding: 10px 12px;
+      text-align: left;
+      font-size: 1em;
+      line-height: 1.3;
+    }
+    .side-tab small { display: block; font-weight: normal; font-size: 0.8em; }
+    .side-tab:hover { background: #e2e8f0; }
+    .side-tab.active { background: #ffffff; color: #1e293b; }
+    .side-tab.active:hover { background: #ffffff; }
+    .side-tab.active[data-side="suphan"] { box-shadow: inset 0 -4px 0 #3b82f6; }
+    .side-tab.active[data-side="saraburi"] { box-shadow: inset 0 -4px 0 #10b981; }
+    .day-strip {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 4px 12px;
+      padding: 8px 12px;
+      background: #f1f5f9;
+      color: #334155;
+      font-size: 0.88em;
+      border: 1px solid #cbd5e1;
+      border-top: none;
+    }
+    .board {
+      border: 1px solid #cbd5e1;
+      border-top: none;
+      border-radius: 0 0 10px 10px;
+      padding: 12px;
+      margin-bottom: 15px;
+      background: #ffffff;
+    }
+    .board-title { font-weight: bold; font-size: 1.05em; margin-bottom: 8px; }
+    .board-note { font-size: 0.8em; color: #64748b; margin-top: 8px; line-height: 1.5; }
+    .trip-row {
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      background: #fafcff;
+    }
+    .tr-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .tr-n { font-weight: bold; color: #334155; }
+    .chip { font-size: 0.75em; padding: 2px 8px; border-radius: 999px; font-weight: bold; }
+    .chip.run { background: #dcfce7; color: #15803d; }
+    .chip.wait { background: #dbeafe; color: #1d4ed8; }
+    .chip.arrived { background: #f1f5f9; color: #64748b; }
+    .tr-times { display: flex; align-items: center; gap: 12px; }
+    .tr-times small { display: block; font-size: 0.75em; color: #64748b; }
+    .tr-times b { font-size: 1.5em; color: #1e293b; }
+    .tr-times .arrow { color: #94a3b8; font-size: 1.2em; }
+    .tr-times .eta b { color: #2563eb; }
+    .tr-van { margin-top: 6px; font-size: 0.9em; color: #475569; }
+    .tr-van .none { color: #b45309; }
   </style>
 </head>
 <body>
@@ -184,29 +252,22 @@
       <div id="status"></div>
     </div>
 
-    <!-- 📍 ฝั่งสุพรรณบุรี -->
-    <div class="card suphan">
-      <h3>📍 ฝั่งสุพรรณบุรี</h3>
-      <div id="suphan-container" class="trip-line">กำลังโหลดข้อมูล...</div>
-      <button id="toggleSuphanBtn" type="button" class="toggle-btn-sub" onclick="toggleSidePast('suphan')">
-        👁️ ดูเที่ยวรถสุพรรณบุรีที่ผ่านไปแล้ว
-      </button>
-      <div id="suphan-past-container" class="past-list-container">
-        <div style="font-weight: bold; font-size: 0.9em; color: #475569; margin-bottom: 4px;">⏳ รอบเวลาที่ให้บริการแล้ว (สุพรรณบุรี):</div>
-        <div id="suphan-past-list"></div>
-      </div>
+    <!-- 🚍 ตารางเดินรถ (สลับฝั่งด้วยแถบ) -->
+    <div class="side-tabs" id="sideTabs">
+      <button type="button" class="side-tab active" data-side="suphan">ฝั่งสุพรรณบุรี<small>ออกจากสุพรรณบุรี</small></button>
+      <button type="button" class="side-tab" data-side="saraburi">ฝั่งสระบุรี<small>ออกจากสระบุรี</small></button>
     </div>
-
-    <!-- 📍 ฝั่งสระบุรี -->
-    <div class="card saraburi">
-      <h3>📍 ฝั่งสระบุรี</h3>
-      <div id="saraburi-container" class="trip-line">กำลังโหลดข้อมูล...</div>
-      <button id="toggleSaraburiBtn" type="button" class="toggle-btn-sub" onclick="toggleSidePast('saraburi')">
-        👁️ ดูเที่ยวรถสระบุรีที่ผ่านไปแล้ว
+    <div class="day-strip" id="dayStrip">กำลังโหลดข้อมูล...</div>
+    <div class="board" id="board">
+      <div class="board-title">🚍 เที่ยวที่กำลังให้บริการ</div>
+      <div id="inservice-container">กำลังโหลดข้อมูล...</div>
+      <div class="board-note">* เวลาถึงเป็นค่าประมาณ อาจคลาดเคลื่อนตามการจราจรหรือสถานการณ์หน้างาน</div>
+      <button id="togglePastBtn" type="button" class="toggle-btn-sub" onclick="toggleSidePast()">
+        👁️ ดูเที่ยวรถที่ผ่านไปแล้ว
       </button>
-      <div id="saraburi-past-container" class="past-list-container">
-        <div style="font-weight: bold; font-size: 0.9em; color: #475569; margin-bottom: 4px;">⏳ รอบเวลาที่ให้บริการแล้ว (สระบุรี):</div>
-        <div id="saraburi-past-list"></div>
+      <div id="past-container" class="past-list-container">
+        <div style="font-weight: bold; font-size: 0.9em; color: #475569; margin-bottom: 4px;">⏳ รอบเวลาที่ให้บริการแล้ว:</div>
+        <div id="past-list"></div>
       </div>
     </div>
 
@@ -283,7 +344,7 @@
     var OFF_ROUTE_M = 200;
     var GPS_WATCHDOG_MS = 90000;
     var SCHEDULE_WATCHDOG_MS = 120000;
-    var REFRESH_MS = 60000;
+    var REFRESH_MS = 300000;
 
     // ===================== ฟังก์ชันช่วย =====================
     function $(id) { return document.getElementById(id); }
@@ -397,27 +458,6 @@
     setInterval(updateClock, 10000);
     updateClock();
 
-    // ===================== ปุ่มดูเที่ยวที่ผ่านไปแล้ว =====================
-    var pastVisible = { suphan: false, saraburi: false };
-
-    function toggleSidePast(side) {
-      var thai = side === "suphan" ? "สุพรรณบุรี" : "สระบุรี";
-      var btn = $(side === "suphan" ? "toggleSuphanBtn" : "toggleSaraburiBtn");
-      var box = $(side + "-past-container");
-      pastVisible[side] = !pastVisible[side];
-      if (pastVisible[side]) {
-        btn.textContent = "🙈 ปิดรายการเที่ยวรถ" + thai + "ที่ผ่านไปแล้ว";
-        btn.style.backgroundColor = "#fee2e2";
-        btn.style.color = "#b91c1c";
-        box.style.display = "block";
-      } else {
-        btn.textContent = "👁️ ดูเที่ยวรถ" + thai + "ที่ผ่านไปแล้ว";
-        btn.style.backgroundColor = "#f1f5f9";
-        btn.style.color = "#334155";
-        box.style.display = "none";
-      }
-    }
-
     // ===================== ตั้งแจ้งเตือน Discord / LINE =====================
     function addAlert(origin, sideNum, departure, arrival, arrMinutes) {
       var triggerMins = arrMinutes - 5;
@@ -456,79 +496,193 @@
       addAlert(b.dataset.origin, b.dataset.sideNum, b.dataset.dep, b.dataset.arr, Number(b.dataset.arrMin));
     });
 
-    // ===================== แสดงตารางเดินรถ =====================
-    function tripHtml(label, style, t, withArrival) {
-      return '<div style="' + style + '">' + label + " เบอร์ " + esc(t.sideNum) + " (" + esc(t.plate) + ") - ออก " +
-        esc(t.departure) + " น." + (withArrival ? " (ถึง " + esc(t.arrival) + ")" : "") + "</div>";
+    // ===================== ตารางเดินรถรายวัน (แถบสลับฝั่ง) =====================
+    // เซิร์ฟเวอร์ส่งตารางทั้งวันมาครั้งเดียว (getDaySchedule) แล้วหน้าเว็บคำนวณ "ออกแล้ว/กำลังเดินทาง/รอออก" จากเวลาเครื่องเอง
+    // จึงอัปเดตหน้าได้ทุกไม่กี่วินาทีโดยไม่ต้องเรียกเซิร์ฟเวอร์ซ้ำ
+    var SIDE_THAI = { suphan: "สุพรรณบุรี", saraburi: "สระบุรี" };
+    var DAY_CACHE_KEY = "day_schedule_v2";
+    var SIDE_KEY = "active_side_v1";
+    var dayData = null;
+    var activeSide = "suphan";
+    var pastOpen = false;
+
+    try {
+      var savedSide = localStorage.getItem(SIDE_KEY);
+      if (savedSide === "suphan" || savedSide === "saraburi") activeSide = savedSide;
+    } catch (e) {}
+
+    function bkkNowMinutes() {
+      var parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit", hour12: false
+      }).formatToParts(new Date());
+      var h = 0, m = 0;
+      parts.forEach(function (p) {
+        if (p.type === "hour") h = Number(p.value) % 24;
+        if (p.type === "minute") m = Number(p.value);
+      });
+      return h * 60 + m;
     }
 
-    function renderSide(side, thai, data) {
-      var box = $(side + "-container");
-      var pastBox = $(side + "-past-list");
+    function bkkDateText() {
+      return new Date().toLocaleDateString("en-GB", { timeZone: "Asia/Bangkok" });
+    }
 
-      if (!data) {
+    function isAssigned(t) {
+      var s = String(t.sideNum == null ? "" : t.sideNum).trim().toLowerCase();
+      return s !== "" && s !== "null" && s !== "-";
+    }
+
+    function vanText(t) {
+      if (!isAssigned(t)) return '<span class="none">ยังไม่ระบุรถ</span>';
+      return "เบอร์ " + esc(t.sideNum) + " (" + esc(t.plate) + ")";
+    }
+
+    function alertBtnHtml(t, thai) {
+      return ' <button type="button" class="alert-btn"' +
+        ' data-origin="ฝั่ง' + thai + '"' +
+        ' data-side-num="' + esc(t.sideNum) + '"' +
+        ' data-dep="' + esc(t.departure) + '"' +
+        ' data-arr="' + esc(t.arrival) + '"' +
+        ' data-arr-min="' + esc(t.arrMinutes) + '">🔔 ตั้งเตือน</button>';
+    }
+
+    function tripRowHtml(t, no, state, thai) {
+      var chip = state === "wait" ? '<span class="chip wait">รอออก</span>'
+        : state === "arrived" ? '<span class="chip arrived">ถึงแล้ว</span>'
+        : '<span class="chip run">กำลังเดินทาง</span>';
+      return '<div class="trip-row">' +
+        '<div class="tr-top"><span class="tr-n">เที่ยว ' + no + "</span>" + chip + "</div>" +
+        '<div class="tr-times">' +
+          "<div><small>ออก</small><b>" + esc(t.departure) + "</b></div>" +
+          '<div class="arrow">→</div>' +
+          '<div class="eta"><small>ถึงโดยประมาณ</small><b>' + esc(t.arrival) + "</b></div>" +
+        "</div>" +
+        '<div class="tr-van">' + vanText(t) +
+          (isAssigned(t) && state !== "arrived" ? alertBtnHtml(t, thai) : "") +
+        "</div></div>";
+    }
+
+    function renderBoard() {
+      var strip = $("dayStrip");
+      var box = $("inservice-container");
+      var pastBox = $("past-list");
+      var pastWrap = $("past-container");
+      var toggleBtn = $("togglePastBtn");
+      if (!strip || !box) return;
+
+      var thai = SIDE_THAI[activeSide];
+
+      Array.prototype.forEach.call(document.querySelectorAll(".side-tab"), function (b) {
+        b.classList.toggle("active", b.dataset.side === activeSide);
+      });
+
+      var trips = dayData && dayData[activeSide] ? dayData[activeSide] : [];
+
+      if (trips.length === 0) {
+        strip.textContent = "วันที่ " + bkkDateText() + " · ยังไม่มีตารางเดินรถ";
         box.textContent = "ยังไม่มีตารางเดินรถวันนี้ (อัปโหลดตารางด้านบน)";
-        pastBox.innerHTML = '<div class="past-item">ไม่มีข้อมูล</div>';
+        pastBox.innerHTML = "";
+        toggleBtn.style.display = "none";
+        pastWrap.style.display = "none";
         return;
+      }
+      toggleBtn.style.display = "";
+
+      var now = bkkNowMinutes();
+      strip.innerHTML = "<span>วันที่ " + bkkDateText() + "</span><span>เที่ยวแรก <b>" + esc(trips[0].departure) +
+        "</b> · เที่ยวสุดท้าย <b>" + esc(trips[trips.length - 1].departure) + "</b></span>";
+
+      var past = trips.filter(function (t) { return t.depMinutes <= now; });
+      var future = trips.filter(function (t) { return t.depMinutes > now; });
+
+      // แสดง 2 เที่ยว: เที่ยวล่าสุดที่ออก + เที่ยวถัดไป (ถ้ายังไม่มีเที่ยวออก แสดง 2 เที่ยวแรกที่รอออก)
+      var show = [];
+      if (past.length > 0) {
+        show.push(past[past.length - 1]);
+        if (future.length > 0) show.push(future[0]);
+      } else {
+        show = future.slice(0, 2);
       }
 
       var html = "";
-      if (data.previous) html += tripHtml("⏳ เที่ยวก่อนหน้า:", "color: #64748b;", data.previous, true);
-      if (data.latest) html += tripHtml("🚀 เพิ่งออก:", "color: #dc2626; font-weight: bold;", data.latest, true);
-      if (data.next) html += tripHtml("⏰ เที่ยวถัดไป:", "color: #059669; font-weight: bold; margin-top: 4px;", data.next, false);
-      if (html) box.innerHTML = html; else box.textContent = "ไม่มีข้อมูลเที่ยวรถ";
+      show.forEach(function (t) {
+        var state = t.depMinutes > now ? "wait" : (t.arrMinutes <= now ? "arrived" : "run");
+        html += tripRowHtml(t, trips.indexOf(t) + 1, state, thai);
+      });
+      if (past.length > 0 && future.length === 0) {
+        html += '<div class="board-note">ไม่มีเที่ยวถัดไปแล้วในวันนี้</div>';
+      }
+      box.innerHTML = html;
 
+      // รายการที่ออกไปแล้ว (ใหม่สุดอยู่บน)
       var pastHtml = "";
-      if (data.allPast && data.allPast.length > 0) {
-        data.allPast.forEach(function (t) {
-          pastHtml += '<div class="past-item">• เบอร์ ' + esc(t.sideNum) + " (" + esc(t.plate) + ") - ออก " + esc(t.departure) +
-            " น. (ถึง " + esc(t.arrival) + ') <button type="button" class="alert-btn"' +
-            ' data-origin="ฝั่ง' + thai + '"' +
-            ' data-side-num="' + esc(t.sideNum) + '"' +
-            ' data-dep="' + esc(t.departure) + '"' +
-            ' data-arr="' + esc(t.arrival) + '"' +
-            ' data-arr-min="' + esc(t.arrMinutes) + '">🔔 ตั้งเตือน</button></div>';
+      if (past.length > 0) {
+        past.slice().reverse().forEach(function (t) {
+          var arrived = t.arrMinutes <= now;
+          pastHtml += '<div class="past-item">• เที่ยว ' + (trips.indexOf(t) + 1) + " · ออก " + esc(t.departure) +
+            " น. (ถึง " + esc(t.arrival) + ") · " + vanText(t) +
+            (isAssigned(t) && !arrived ? alertBtnHtml(t, thai) : "") + "</div>";
         });
       } else {
         pastHtml = '<div class="past-item">ไม่มีเที่ยวรถที่ผ่านไปแล้วในวันนี้</div>';
       }
       pastBox.innerHTML = pastHtml;
+
+      pastWrap.style.display = pastOpen ? "block" : "none";
+      if (pastOpen) {
+        toggleBtn.textContent = "🙈 ปิดรายการเที่ยวรถที่ผ่านไปแล้ว";
+        toggleBtn.style.backgroundColor = "#fee2e2";
+        toggleBtn.style.color = "#b91c1c";
+      } else {
+        toggleBtn.textContent = "👁️ ดูเที่ยวรถที่ผ่านไปแล้ว";
+        toggleBtn.style.backgroundColor = "#f1f5f9";
+        toggleBtn.style.color = "#334155";
+      }
     }
 
-    var SCHEDULE_CACHE_KEY = "live_schedule_v1";
-
-    function saveScheduleCache(res) {
-      try {
-        localStorage.setItem(SCHEDULE_CACHE_KEY, JSON.stringify({ t: Date.now(), d: new Date().toDateString(), v: res }));
-      } catch (e) {}
+    function toggleSidePast() {
+      pastOpen = !pastOpen;
+      renderBoard();
     }
 
-    // แสดงข้อมูลรอบล่าสุดที่เก็บไว้ในเครื่องทันทีตอนเปิดแอป (เฉพาะของวันนี้) กันหน้าว่างระหว่างรอเซิร์ฟเวอร์
+    $("sideTabs").addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest(".side-tab") : null;
+      if (!b || b.dataset.side === activeSide) return;
+      activeSide = b.dataset.side;
+      pastOpen = false;
+      try { localStorage.setItem(SIDE_KEY, activeSide); } catch (err) {}
+      renderBoard();
+    });
+
+    // คำนวณสถานะใหม่จากเวลาเครื่องทุก 20 วินาที (ไม่เรียกเซิร์ฟเวอร์)
+    setInterval(renderBoard, 20000);
+
+    // แสดงข้อมูลที่เก็บไว้ในเครื่องทันทีตอนเปิดแอป (เฉพาะของวันนี้) กันหน้าว่างระหว่างรอเซิร์ฟเวอร์
     function showCachedSchedule() {
       try {
-        var raw = localStorage.getItem(SCHEDULE_CACHE_KEY);
+        var raw = localStorage.getItem(DAY_CACHE_KEY);
         if (!raw) return;
         var o = JSON.parse(raw);
-        if (!o || o.d !== new Date().toDateString() || !o.v) return;
-        renderSide("suphan", "สุพรรณบุรี", o.v.suphan);
-        renderSide("saraburi", "สระบุรี", o.v.saraburi);
+        if (!o || o.d !== bkkDateText() || !o.v) return;
+        dayData = o.v;
+        renderBoard();
       } catch (e) {}
     }
 
     function loadLiveSchedule() {
       google.script.run
         .withSuccessHandler(function (res) {
-          if (!res) { res = { suphan: null, saraburi: null }; }
-          saveScheduleCache(res);
-          renderSide("suphan", "สุพรรณบุรี", res.suphan);
-          renderSide("saraburi", "สระบุรี", res.saraburi);
+          dayData = res || { suphan: [], saraburi: [] };
+          try { localStorage.setItem(DAY_CACHE_KEY, JSON.stringify({ d: bkkDateText(), v: dayData })); } catch (e) {}
+          renderBoard();
         })
         .withFailureHandler(function (err) {
           if (navigator.onLine === false) return; // ออฟไลน์: คงข้อมูลที่แสดงอยู่ไว้
-          $("suphan-container").textContent = "โหลดตารางไม่สำเร็จ: " + errText(err);
-          $("saraburi-container").textContent = "โหลดตารางไม่สำเร็จ: " + errText(err);
+          if (dayData) return;                    // มีข้อมูลเดิมแสดงอยู่แล้ว ไม่ต้องทับด้วยข้อความผิดพลาด
+          $("inservice-container").textContent = "โหลดตารางไม่สำเร็จ: " + errText(err);
+          $("dayStrip").textContent = "โหลดตารางไม่สำเร็จ";
         })
-        .getLiveSchedule();
+        .getDaySchedule();
     }
 
     // ===================== อัปโหลดตารางเดินรถ =====================
