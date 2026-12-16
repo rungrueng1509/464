@@ -224,7 +224,7 @@
     .tr-times .arrow { color: #94a3b8; font-size: 1.2em; }
     .tr-times .eta b { color: #2563eb; }
     .tr-van { margin-top: 6px; font-size: 0.9em; color: #475569; }
-    .tr-van .none { color: #b45309; }
+    .tr-van .none, .tr-n .none { color: #b45309; }
   </style>
 </head>
 <body>
@@ -551,13 +551,13 @@
         : state === "arrived" ? '<span class="chip arrived">ถึงแล้ว</span>'
         : '<span class="chip run">กำลังเดินทาง</span>';
       return '<div class="trip-row">' +
-        '<div class="tr-top"><span class="tr-n">เที่ยว ' + no + "</span>" + chip + "</div>" +
+        '<div class="tr-top"><span class="tr-n">' + vanText(t) + "</span>" + chip + "</div>" +
         '<div class="tr-times">' +
           "<div><small>ออก</small><b>" + esc(t.departure) + "</b></div>" +
           '<div class="arrow">→</div>' +
           '<div class="eta"><small>ถึงโดยประมาณ</small><b>' + esc(t.arrival) + "</b></div>" +
         "</div>" +
-        '<div class="tr-van">' + vanText(t) +
+        '<div class="tr-van">เที่ยว ' + no +
           (isAssigned(t) && state !== "arrived" ? alertBtnHtml(t, thai) : "") +
         "</div></div>";
     }
