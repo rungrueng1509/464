@@ -225,6 +225,26 @@
     .tr-times .eta b { color: #2563eb; }
     .tr-van { margin-top: 6px; font-size: 0.9em; color: #475569; }
     .tr-van .none, .tr-n .none { color: #b45309; }
+
+    /* ===== ตารางเที่ยวถัดไป + เส้นเวลาจุดจอด ===== */
+    .next-table { width: 100%; border-collapse: collapse; font-size: 0.92em; }
+    .next-table th { text-align: left; background: #f1f5f9; color: #334155; padding: 8px 6px; border-bottom: 1px solid #cbd5e1; }
+    .next-table td { padding: 8px 6px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+    .next-table td.tm { color: #0284c7; font-weight: bold; font-size: 1.05em; white-space: nowrap; }
+    .next-table td small { color: #64748b; }
+    .none { color: #b45309; }
+    .route-legend { font-size: 0.8em; color: #475569; line-height: 1.7; margin-bottom: 6px; }
+    .route-list { position: relative; max-height: 60vh; overflow-y: auto; padding: 4px 4px 4px 26px; }
+    .stop-row { position: relative; padding: 7px 0; font-size: 0.92em; color: #1e293b; }
+    .stop-row::before { content: ""; position: absolute; left: -15px; top: 0; bottom: 0; border-left: 2px solid #e2e8f0; }
+    .stop-row::after { content: ""; position: absolute; left: -20px; top: 12px; width: 10px; height: 10px; border-radius: 50%; background: #cbd5e1; }
+    .stop-row.has-van::after { background: #1d4ed8; box-shadow: 0 0 0 4px #bfdbfe; }
+    .stop-row.target::after { background: #dc2626; box-shadow: 0 0 0 4px #fecaca; }
+    .stop-row.has-van.target::after { background: #dc2626; box-shadow: 0 0 0 4px #bfdbfe; }
+    .stop-tag { display: inline-block; font-size: 0.75em; background: #fee2e2; color: #b91c1c; border-radius: 999px; padding: 1px 8px; margin-left: 6px; font-weight: bold; }
+    .van-badge { display: inline-block; background: #1e3a8a; color: #fff; border-radius: 6px; padding: 2px 8px; font-size: 0.8em; margin: 5px 6px 0 0; }
+    .van-badge.est { background: #ffffff; color: #1e3a8a; border: 1px dashed #1e3a8a; }
+    .van-badge small { opacity: 0.85; margin-left: 4px; }
   </style>
 </head>
 <body>
@@ -261,7 +281,28 @@
     <div class="board" id="board">
       <div class="board-title">🚍 เที่ยวที่กำลังให้บริการ</div>
       <div id="inservice-container">กำลังโหลดข้อมูล...</div>
-      <div class="board-note">* เวลาถึงเป็นค่าประมาณ อาจคลาดเคลื่อนตามการจราจรหรือสถานการณ์หน้างาน</div>
+
+      <div id="next-wrap" style="display: none;">
+        <div class="board-title" style="margin-top: 14px;">⏰ เที่ยวถัดไป</div>
+        <table class="next-table">
+          <thead><tr><th>เวลาออก</th><th>ถึงโดยประมาณ</th><th>รถ</th></tr></thead>
+          <tbody id="next-body"></tbody>
+        </table>
+        <button id="toggleNextBtn" type="button" class="toggle-btn-sub" onclick="toggleNextAll()" style="display: none;"></button>
+      </div>
+
+      <button id="toggleRouteBtn" type="button" class="toggle-btn-sub" onclick="toggleRouteView()">
+        🚏 ดูจุดจอดและตำแหน่งรถ
+      </button>
+      <div id="route-container" class="past-list-container">
+        <div class="route-legend">
+          <span style="color:#1e3a8a;">■</span> ตำแหน่งจริงจาก GPS (ไม่เกิน 15 นาทีที่แล้ว)<br>
+          <span style="color:#1e3a8a;">▢</span> ประมาณการจากเวลาออก ไม่ใช่ตำแหน่งจริง
+        </div>
+        <div id="route-status" class="board-note"></div>
+        <div id="route-list" class="route-list"></div>
+      </div>
+
       <button id="togglePastBtn" type="button" class="toggle-btn-sub" onclick="toggleSidePast()">
         👁️ ดูเที่ยวรถที่ผ่านไปแล้ว
       </button>
@@ -269,6 +310,8 @@
         <div style="font-weight: bold; font-size: 0.9em; color: #475569; margin-bottom: 4px;">⏳ รอบเวลาที่ให้บริการแล้ว:</div>
         <div id="past-list"></div>
       </div>
+
+      <div class="board-note">* เวลาถึงเป็นค่าประมาณ อาจคลาดเคลื่อนตามการจราจรหรือสถานการณ์หน้างาน</div>
     </div>
 
     <!-- 📍 โซนตรวจสอบพิกัด GPS ตามเส้นทาง และ ETA -->
@@ -562,12 +605,38 @@
         "</div></div>";
     }
 
+    var GPS_FRESH_MIN = 15;        // ตำแหน่งจริงเก่าเกินนี้ (นาที) จะไม่ใช้ แล้วใช้ประมาณการแทน
+    var NEXT_LIMIT = 6;            // จำนวนเที่ยวถัดไปที่แสดงก่อนกดดูเพิ่ม
+    var nextExpanded = false;
+    var routeOpen = false;
+    var routeBoard = null;         // ผลจาก getRouteBoard: { suphan:{stops,totalMeters,targetProgress,tracked}, saraburi:{...} }
+    var routeBoardAt = 0;
+    var routeBoardLoading = false;
+    var routeBoardError = null;
+
+    function normPlate(p) {
+      return String(p || "").replace(/\s+/g, "").replace(/[‐-―−]/g, "-");
+    }
+
+    function bkkDateIso() {
+      return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" });
+    }
+
+    function setToggleStyle(btn, open, openText, closedText) {
+      btn.textContent = open ? openText : closedText;
+      btn.style.backgroundColor = open ? "#fee2e2" : "#f1f5f9";
+      btn.style.color = open ? "#b91c1c" : "#334155";
+    }
+
     function renderBoard() {
       var strip = $("dayStrip");
       var box = $("inservice-container");
       var pastBox = $("past-list");
       var pastWrap = $("past-container");
       var toggleBtn = $("togglePastBtn");
+      var nextWrap = $("next-wrap");
+      var routeBtn = $("toggleRouteBtn");
+      var routeWrap = $("route-container");
       if (!strip || !box) return;
 
       var thai = SIDE_THAI[activeSide];
@@ -584,9 +653,13 @@
         pastBox.innerHTML = "";
         toggleBtn.style.display = "none";
         pastWrap.style.display = "none";
+        nextWrap.style.display = "none";
+        routeBtn.style.display = "none";
+        routeWrap.style.display = "none";
         return;
       }
       toggleBtn.style.display = "";
+      routeBtn.style.display = "";
 
       var now = bkkNowMinutes();
       strip.innerHTML = "<span>วันที่ " + bkkDateText() + "</span><span>เที่ยวแรก <b>" + esc(trips[0].departure) +
@@ -597,11 +670,14 @@
 
       // แสดง 2 เที่ยว: เที่ยวล่าสุดที่ออก + เที่ยวถัดไป (ถ้ายังไม่มีเที่ยวออก แสดง 2 เที่ยวแรกที่รอออก)
       var show = [];
+      var rest = [];
       if (past.length > 0) {
         show.push(past[past.length - 1]);
         if (future.length > 0) show.push(future[0]);
+        rest = future.slice(1);
       } else {
         show = future.slice(0, 2);
+        rest = future.slice(2);
       }
 
       var html = "";
@@ -613,6 +689,9 @@
         html += '<div class="board-note">ไม่มีเที่ยวถัดไปแล้วในวันนี้</div>';
       }
       box.innerHTML = html;
+
+      renderNextTable(rest);
+      renderRoute(trips, now);
 
       // รายการที่ออกไปแล้ว (ใหม่สุดอยู่บน)
       var pastHtml = "";
@@ -629,14 +708,192 @@
       pastBox.innerHTML = pastHtml;
 
       pastWrap.style.display = pastOpen ? "block" : "none";
-      if (pastOpen) {
-        toggleBtn.textContent = "🙈 ปิดรายการเที่ยวรถที่ผ่านไปแล้ว";
-        toggleBtn.style.backgroundColor = "#fee2e2";
-        toggleBtn.style.color = "#b91c1c";
+      setToggleStyle(toggleBtn, pastOpen, "🙈 ปิดรายการเที่ยวรถที่ผ่านไปแล้ว", "👁️ ดูเที่ยวรถที่ผ่านไปแล้ว");
+    }
+
+    // ---------- เที่ยวถัดไป (ตาราง เวลาออก | ถึง | รถ) ----------
+    function renderNextTable(rest) {
+      var wrap = $("next-wrap");
+      var body = $("next-body");
+      var btn = $("toggleNextBtn");
+
+      if (rest.length === 0) {
+        wrap.style.display = "none";
+        return;
+      }
+      wrap.style.display = "block";
+
+      var list = nextExpanded ? rest : rest.slice(0, NEXT_LIMIT);
+      body.innerHTML = list.map(function (t) {
+        var van = isAssigned(t)
+          ? "เบอร์ " + esc(t.sideNum) + "<br><small>" + esc(t.plate) + "</small>"
+          : '<span class="none">ยังไม่ระบุรถ</span>';
+        return '<tr><td class="tm">' + esc(t.departure) + " น.</td><td>" + esc(t.arrival) + " น.</td><td>" + van + "</td></tr>";
+      }).join("");
+
+      if (rest.length > NEXT_LIMIT) {
+        btn.style.display = "";
+        setToggleStyle(btn, nextExpanded, "🙈 แสดงน้อยลง", "👁️ ดูเที่ยวถัดไปทั้งหมด (" + rest.length + " เที่ยว)");
       } else {
-        toggleBtn.textContent = "👁️ ดูเที่ยวรถที่ผ่านไปแล้ว";
-        toggleBtn.style.backgroundColor = "#f1f5f9";
-        toggleBtn.style.color = "#334155";
+        btn.style.display = "none";
+      }
+    }
+
+    function toggleNextAll() {
+      nextExpanded = !nextExpanded;
+      renderBoard();
+    }
+
+    // ---------- จุดจอดและตำแหน่งรถ ----------
+    // ตำแหน่งจริง: จากสถานะที่ระบบบันทึกตอนตรวจภาพ GPS (ใช้เมื่อไม่เก่าเกิน GPS_FRESH_MIN นาที)
+    // ประมาณการ: คิดจากเวลาที่ออกมาแล้ว เทียบกับเวลาที่ใช้ถึงจุดรอของคุณ (+30/+90) ด้วยความเร็วคงที่ ใช้เมื่อไม่มีตำแหน่งจริง
+    function computeMarkers(trips, rb, now) {
+      var stops = rb.stops || [];
+      if (stops.length === 0) return [];
+
+      var tracked = {};
+      (rb.tracked || []).forEach(function (s) { tracked[s.k] = s; });
+
+      var today = bkkDateIso();
+      var tp = Number(rb.targetProgress);
+      var total = Number(rb.totalMeters);
+      var out = [];
+
+      trips.forEach(function (t) {
+        if (!isAssigned(t) || t.depMinutes > now) return;
+
+        var offset = t.arrMinutes - t.depMinutes;
+        var elapsed = now - t.depMinutes;
+
+        var s = tracked[normPlate(t.plate)];
+        if (s && s.lastGpsTime) {
+          var m = String(s.lastGpsTime).match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+          if (m && (m[1] + "-" + m[2] + "-" + m[3]) === today) {
+            var gpsMin = Number(m[4]) * 60 + Number(m[5]);
+            var age = now - gpsMin;
+            var inWindow = gpsMin >= t.depMinutes - 10 && gpsMin <= t.arrMinutes + 30;
+            if (age >= 0 && age <= GPS_FRESH_MIN && inWindow) {
+              if (Number(s.currentIndex) >= stops.length) return; // ผ่านครบทุกจุดแล้ว
+              var realIdx = Math.max(-1, Math.min(stops.length - 1, Number(s.currentIndex || 0) - 1));
+              out.push({ t: t, kind: "real", stopIdx: realIdx, age: age });
+              return;
+            }
+          }
+        }
+
+        if (!(tp > 500) || !(offset > 0) || !(total > 0)) return;
+        var progress = (tp / offset) * elapsed;
+        if (progress >= total) return;
+        var idx = -1;
+        for (var i = 0; i < stops.length; i++) {
+          if (progress >= stops[i].progressMeters + 120) idx = i; else break;
+        }
+        out.push({ t: t, kind: "est", stopIdx: idx });
+      });
+
+      return out;
+    }
+
+    function badgeHtml(mk) {
+      var t = mk.t;
+      var label = "เบอร์ " + esc(t.sideNum) + " · " + esc(t.plate);
+      var extra = mk.kind === "real" ? "<small>GPS " + (mk.age <= 0 ? "ตอนนี้" : mk.age + " นาทีที่แล้ว") + "</small>" : "<small>ประมาณการ</small>";
+      return '<span class="van-badge' + (mk.kind === "est" ? " est" : "") + '">' + label + extra + "</span>";
+    }
+
+    function renderRoute(trips, now) {
+      var wrap = $("route-container");
+      var btn = $("toggleRouteBtn");
+      var list = $("route-list");
+      var status = $("route-status");
+
+      var rb = routeBoard && routeBoard[activeSide];
+      var usable = rb && !rb.error && rb.stops && rb.stops.length > 0;
+      var markers = usable ? computeMarkers(trips, rb, now) : [];
+
+      setToggleStyle(btn, routeOpen, "🙈 ปิดจุดจอดและตำแหน่งรถ",
+        "🚏 ดูจุดจอดและตำแหน่งรถ" + (usable ? " (รถบนเส้นทาง " + markers.length + " คัน)" : ""));
+      wrap.style.display = routeOpen ? "block" : "none";
+      if (!routeOpen) return;
+
+      if (!rb) {
+        status.textContent = routeBoardError ? "โหลดจุดจอดไม่สำเร็จ: " + routeBoardError
+          : (routeBoardLoading ? "⏳ กำลังโหลดจุดจอด..." : "");
+        list.innerHTML = "";
+        return;
+      }
+      if (rb.error) {
+        status.textContent = "โหลดจุดจอดไม่สำเร็จ: " + rb.error;
+        list.innerHTML = "";
+        return;
+      }
+      if (!usable) {
+        status.textContent = "ยังไม่มีข้อมูลจุดจอดของฝั่งนี้";
+        list.innerHTML = "";
+        return;
+      }
+
+      status.textContent = markers.length === 0
+        ? "ตอนนี้ไม่มีรถที่ออกแล้วและยังอยู่บนเส้นทางฝั่งนี้"
+        : "";
+
+      // จุดรอของคุณ = จุดจอดที่ใกล้จุดรอตามระยะบนเส้นทางที่สุด
+      var targetIdx = -1;
+      var tpv = Number(rb.targetProgress);
+      if (isFinite(tpv) && rb.targetProgress != null) {
+        var best = Infinity;
+        rb.stops.forEach(function (s, i) {
+          var d = Math.abs(s.progressMeters - tpv);
+          if (d < best) { best = d; targetIdx = i; }
+        });
+      }
+
+      var byStop = {};
+      markers.forEach(function (mk) {
+        (byStop[mk.stopIdx] = byStop[mk.stopIdx] || []).push(mk);
+      });
+
+      var h = "";
+      if (byStop[-1]) {
+        h += '<div class="stop-row has-van"><b>ออกจากต้นทางแล้ว (ยังไม่ถึงจุดแรก)</b><div>' +
+          byStop[-1].map(badgeHtml).join("") + "</div></div>";
+      }
+      rb.stops.forEach(function (s, i) {
+        var cls = "stop-row" + (byStop[i] ? " has-van" : "") + (i === targetIdx ? " target" : "");
+        h += '<div class="' + cls + '">' + esc(s.name) +
+          (i === targetIdx ? '<span class="stop-tag">📌 จุดรอของคุณ</span>' : "") +
+          (byStop[i] ? "<div>" + byStop[i].map(badgeHtml).join("") + "</div>" : "") +
+          "</div>";
+      });
+      list.innerHTML = h;
+    }
+
+    function refreshRouteBoard() {
+      if (routeBoardLoading) return;
+      routeBoardLoading = true;
+      routeBoardError = null;
+      google.script.run
+        .withSuccessHandler(function (res) {
+          routeBoard = res || {};
+          routeBoardAt = Date.now();
+          routeBoardLoading = false;
+          renderBoard();
+        })
+        .withFailureHandler(function (err) {
+          routeBoardLoading = false;
+          routeBoardError = errText(err);
+          renderBoard();
+        })
+        .getRouteBoard(TARGETS);
+      renderBoard();
+    }
+
+    function toggleRouteView() {
+      routeOpen = !routeOpen;
+      if (routeOpen && (!routeBoard || Date.now() - routeBoardAt > 60000)) {
+        refreshRouteBoard();
+      } else {
+        renderBoard();
       }
     }
 
@@ -655,7 +912,13 @@
     });
 
     // คำนวณสถานะใหม่จากเวลาเครื่องทุก 20 วินาที (ไม่เรียกเซิร์ฟเวอร์)
-    setInterval(renderBoard, 20000);
+    setInterval(function () {
+      if (routeOpen && !routeBoardLoading && Date.now() - routeBoardAt > 120000) {
+        refreshRouteBoard();
+      } else {
+        renderBoard();
+      }
+    }, 20000);
 
     // แสดงข้อมูลที่เก็บไว้ในเครื่องทันทีตอนเปิดแอป (เฉพาะของวันนี้) กันหน้าว่างระหว่างรอเซิร์ฟเวอร์
     function showCachedSchedule() {
@@ -921,7 +1184,7 @@
               function settle() {
                 state.pending--;
                 renderGps(state, target);
-                if (state.pending === 0) finish();
+                if (state.pending === 0) { finish(); if (routeOpen) refreshRouteBoard(); }
               }
 
               google.script.run
