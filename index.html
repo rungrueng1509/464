@@ -245,6 +245,15 @@
     .van-badge { display: inline-block; background: #1e3a8a; color: #fff; border-radius: 6px; padding: 2px 8px; font-size: 0.8em; margin: 5px 6px 0 0; }
     .van-badge.est { background: #ffffff; color: #1e3a8a; border: 1px dashed #1e3a8a; }
     .van-badge small { opacity: 0.85; margin-left: 4px; }
+    .stop-row.passed { color: #94a3b8; }
+    .stop-row.passed::after { background: #e2e8f0; }
+    .pass-tag { display: inline-block; font-size: 0.75em; color: #64748b; margin-left: 6px; }
+    .next-tag { display: inline-block; font-size: 0.75em; background: #dbeafe; color: #1d4ed8; border-radius: 999px; padding: 1px 8px; margin-left: 6px; font-weight: bold; }
+    .stop-row.next-stop { font-weight: bold; }
+    .chev { position: absolute; left: -26px; bottom: -13px; z-index: 2; color: #1d4ed8; font-size: 15px; line-height: 5px; font-weight: bold; background: #fff; }
+    .gps-eta { display: block; font-size: 0.72em; color: #0f766e; font-weight: bold; }
+    .gps-fold { margin-top: 10px; border-top: 1px solid #c8e6c9; padding-top: 8px; }
+    .gps-fold summary { cursor: pointer; color: #1976d2; font-weight: bold; }
   </style>
 </head>
 <body>
@@ -296,7 +305,7 @@
       </button>
       <div id="route-container" class="past-list-container">
         <div class="route-legend">
-          <span style="color:#1e3a8a;">■</span> ตำแหน่งจริงจาก GPS (ไม่เกิน 15 นาทีที่แล้ว)<br>
+          <span style="color:#1e3a8a;">■</span> ตำแหน่งจริงจาก GPS (ไม่เกิน 5 นาทีที่แล้ว)<br>
           <span style="color:#1e3a8a;">▢</span> ประมาณการจากเวลาออก ไม่ใช่ตำแหน่งจริง
         </div>
         <div id="route-status" class="board-note"></div>
@@ -587,26 +596,52 @@
         ' data-arr-min="' + esc(t.arrMinutes) + '">🔔 ตั้งเตือน</button>';
     }
 
+    // เวลาถึงจากการตรวจ GPS ล่าสุดของแต่ละคัน (เก็บในเครื่อง ใช้แสดงต่อท้ายแถวเที่ยวภายในกรอบ GPS_FRESH_MIN)
+    var GPS_ETA_KEY = "gps_eta_v1";
+    var gpsEtaMap = {};
+    try { gpsEtaMap = JSON.parse(localStorage.getItem(GPS_ETA_KEY) || "{}") || {}; } catch (e) { gpsEtaMap = {}; }
+
+    function saveGpsEta(plate, side, eta, gpsTime) {
+      var key = normPlate(plate);
+      if (!key || !eta || !gpsTime) return;
+      gpsEtaMap[key] = { side: side, eta: String(eta), gpsTime: String(gpsTime) };
+      try { localStorage.setItem(GPS_ETA_KEY, JSON.stringify(gpsEtaMap)); } catch (e) {}
+    }
+
+    function gpsEtaFor(t) {
+      var e = gpsEtaMap[normPlate(t.plate)];
+      if (!e || e.side !== activeSide) return null;
+      var age = gpsAgeMinutes(e.gpsTime);
+      if (age === null || age < -2 || age > GPS_FRESH_MIN) return null;
+      return e;
+    }
+
     function tripRowHtml(t, no, state, thai) {
       var chip = state === "wait" ? '<span class="chip wait">รอออก</span>'
         : state === "arrived" ? '<span class="chip arrived">ถึงแล้ว</span>'
         : '<span class="chip run">กำลังเดินทาง</span>';
+      var gpsNote = "";
+      if (state === "run" && isAssigned(t)) {
+        var ge = gpsEtaFor(t);
+        if (ge) gpsNote = '<span class="gps-eta">(' + esc(ge.eta) + " จาก GPS)</span>";
+      }
       return '<div class="trip-row">' +
         '<div class="tr-top"><span class="tr-n">' + vanText(t) + "</span>" + chip + "</div>" +
         '<div class="tr-times">' +
           "<div><small>ออก</small><b>" + esc(t.departure) + "</b></div>" +
           '<div class="arrow">→</div>' +
-          '<div class="eta"><small>ถึงโดยประมาณ</small><b>' + esc(t.arrival) + "</b></div>" +
+          '<div class="eta"><small>ถึงโดยประมาณ</small><b>' + esc(t.arrival) + "</b>" + gpsNote + "</div>" +
         "</div>" +
         '<div class="tr-van">เที่ยว ' + no +
           (isAssigned(t) && state !== "arrived" ? alertBtnHtml(t, thai) : "") +
         "</div></div>";
     }
 
-    var GPS_FRESH_MIN = 15;        // ตำแหน่งจริงเก่าเกินนี้ (นาที) จะไม่ใช้ แล้วใช้ประมาณการแทน
+    var GPS_FRESH_MIN = 5;         // ตำแหน่งจริงเก่าเกินนี้ (นาที) จะไม่ใช้ แล้วใช้ประมาณการแทน
     var NEXT_LIMIT = 6;            // จำนวนเที่ยวถัดไปที่แสดงก่อนกดดูเพิ่ม
     var nextExpanded = false;
     var routeOpen = false;
+    var routeScrollPending = false;
     var routeBoard = null;         // ผลจาก getRouteBoard: { suphan:{stops,totalMeters,targetProgress,tracked}, saraburi:{...} }
     var routeBoardAt = 0;
     var routeBoardLoading = false;
@@ -848,24 +883,35 @@
         });
       }
 
-      var byStop = {};
+      // รถแต่ละคัน: จุดที่เพิ่งผ่าน = "ผ่านจุดนี้แล้ว" (มีขีดชี้ทาง) / จุดถัดไป = ป้ายรถอยู่ที่จุดนี้
+      var last = rb.stops.length - 1;
+      var byNext = {};
+      var passedIdx = {};
       markers.forEach(function (mk) {
-        (byStop[mk.stopIdx] = byStop[mk.stopIdx] || []).push(mk);
+        var nx = Math.min(mk.stopIdx + 1, last);
+        (byNext[nx] = byNext[nx] || []).push(mk);
+        if (mk.stopIdx >= 0 && mk.stopIdx < last) passedIdx[mk.stopIdx] = true;
       });
 
       var h = "";
-      if (byStop[-1]) {
-        h += '<div class="stop-row has-van"><b>ออกจากต้นทางแล้ว (ยังไม่ถึงจุดแรก)</b><div>' +
-          byStop[-1].map(badgeHtml).join("") + "</div></div>";
-      }
       rb.stops.forEach(function (s, i) {
-        var cls = "stop-row" + (byStop[i] ? " has-van" : "") + (i === targetIdx ? " target" : "");
+        var cls = "stop-row" + (byNext[i] ? " has-van next-stop" : "") + (passedIdx[i] ? " passed" : "") + (i === targetIdx ? " target" : "");
         h += '<div class="' + cls + '">' + esc(s.name) +
+          (passedIdx[i] ? '<span class="pass-tag">ผ่านจุดนี้แล้ว</span><span class="chev">⌄<br>⌄<br>⌄</span>' : "") +
+          (byNext[i] ? '<span class="next-tag">จุดต่อไป</span>' : "") +
           (i === targetIdx ? '<span class="stop-tag">📌 จุดรอของคุณ</span>' : "") +
-          (byStop[i] ? "<div>" + byStop[i].map(badgeHtml).join("") + "</div>" : "") +
+          (byNext[i] ? "<div>" + byNext[i].map(badgeHtml).join("") + "</div>" : "") +
           "</div>";
       });
+      var prevTop = list.scrollTop;
       list.innerHTML = h;
+      if (routeScrollPending) {
+        var first = list.querySelector(".next-stop");
+        if (first) list.scrollTop = Math.max(0, first.offsetTop - 90);
+        routeScrollPending = false;
+      } else {
+        list.scrollTop = prevTop;
+      }
     }
 
     function refreshRouteBoard() {
@@ -890,6 +936,7 @@
 
     function toggleRouteView() {
       routeOpen = !routeOpen;
+      routeScrollPending = routeOpen;
       if (routeOpen && (!routeBoard || Date.now() - routeBoardAt > 60000)) {
         refreshRouteBoard();
       } else {
@@ -906,6 +953,7 @@
       var b = e.target.closest ? e.target.closest(".side-tab") : null;
       if (!b || b.dataset.side === activeSide) return;
       activeSide = b.dataset.side;
+      routeScrollPending = true;
       pastOpen = false;
       try { localStorage.setItem(SIDE_KEY, activeSide); } catch (err) {}
       renderBoard();
@@ -1028,34 +1076,22 @@
 
     function renderGps(state, target) {
       var g = state.gps;
+      var t = state.track;
+      var r = state.route;
       var h = '<div style="line-height:1.9;">';
 
       h += "<b>🚐 ป้ายทะเบียนรถ:</b><br>" +
         '<span style="color:#d81b60;font-size:18px;font-weight:bold;">' + esc(g.plate) + "</span><br>";
-      h += "<b>🚀 ความเร็ว GPS:</b> " + esc(g.speed == null ? "ไม่ระบุ" : g.speed + " km/h") + "<br>";
       h += "<b>⏱️ เวลาอัปเดต GPS:</b> " + esc(g.time) + "<br>";
       var age = gpsAgeMinutes(g.time);
       if (age !== null && age > GPS_STALE_MIN) {
         h += '<span class="warn">⚠️ ข้อมูลตำแหน่งนี้เก่า ' + fmtDuration(age) +
           " แล้ว ตำแหน่งรถตอนนี้อาจต่างจากในภาพ</span><br>";
       }
-      h += "<b>📍 พิกัดรถล่าสุด:</b> (" + esc(g.lat) + ", " + esc(g.lon) + ")<br>";
-      h += "<b>🛣️ ตำแหน่งปัจจุบัน:</b><br>" + esc(g.address || "ไม่พบชื่อถนน") + "<hr>";
+      h += "<b>🛣️ ตำแหน่งปัจจุบัน:</b><br>" + esc(g.address || "ไม่พบชื่อถนน") + "<br>";
 
-      h += '<div class="sec-title">🧭 ตำแหน่งตามเส้นทาง</div>';
-      var t = state.track;
+      // คำเตือนที่ต้องเห็นเสมอเมื่อสถานะจุดจอดอาจไม่ถูกต้อง
       if (t && t.success) {
-        h += "🚏 ผ่านจุดล่าสุด: " + esc(t.lastPassed || "ยังไม่ผ่านจุดใด") + "<br>";
-        if (t.nextStop) {
-          h += "➡️ จุดถัดไป: <b>" + esc(t.nextStop) + "</b>" +
-            (t.nextSequence != null ? " (ลำดับ " + esc(t.nextSequence) + ")" : "") +
-            " อีก " + fmtMeters(t.distanceMeters) + "<br>";
-        } else {
-          h += '<span class="okc">✅ ผ่านจุดจอดครบทุกจุดแล้ว</span><br>';
-        }
-        if (t.totalStops != null) {
-          h += "📋 จุดจอดที่เหลือ: " + esc(t.remainingStops) + " จาก " + esc(t.totalStops) + " จุด<br>";
-        }
         if (t.distanceFromRoad != null && Number(t.distanceFromRoad) > OFF_ROUTE_M) {
           h += '<span class="warn">⚠️ ตำแหน่งนี้ห่างจากแนวเส้นทาง ' + fmtMeters(t.distanceFromRoad) + " ผลอาจคลาดเคลื่อน</span><br>";
         }
@@ -1065,21 +1101,16 @@
         if (t.offRoute || t.suspiciousJump || t.ambiguous) {
           h += '<span class="warn">⚠️ ' + esc(t.message) + "</span><br>";
         }
-        if (t.startedNewTrip) {
-          h += "🔄 เริ่มติดตามเที่ยวใหม่<br>";
-        }
       } else if (t) {
         h += '<span class="warn">⚠️ ' + esc(t.error || "ติดตามตำแหน่งตามเส้นทางไม่สำเร็จ") + "</span><br>";
       } else if (state.trackErr) {
         h += '<span class="warn">⚠️ ติดตามตำแหน่งตามเส้นทางไม่สำเร็จ: ' + esc(state.trackErr) + "</span><br>";
-      } else {
-        h += "⏳ กำลังตรวจตำแหน่งตามเส้นทาง...<br>";
       }
       h += "<hr>";
 
       h += '<div class="sec-title">🎯 จุดหมาย: ' + esc(target.name) + "</div>";
-      var r = state.route;
       var straight = null;
+      var detail = "";
       if (r && r.success) {
         var roadKm = Number(r.distanceKm);
         straight = Number(r.straightDistanceKm);
@@ -1089,15 +1120,14 @@
           straight = null;
         } else {
           h += "<b>📏 ระยะทางตามถนน:</b> " + roadKm.toFixed(2) + " กม.<br>";
-          h += "<b>📐 ระยะห่างเส้นตรง:</b> " + straight.toFixed(2) + " กม.<br>";
-          h += "<b>⏳ เวลาที่คาดว่าจะเดินทาง:</b> " + fmtDuration(mins) + "<br>";
           h += "<b>🕒 เวลาที่คาดว่าจะถึง:</b><br>" +
             '<span style="color:#e65100;font-size:25px;font-weight:bold;">' + esc(r.eta) + " น.</span><br>";
-          if (r.trafficStatus) h += "<b>📊 สถานะการคำนวณ:</b> " + esc(r.trafficStatus) + "<br>";
+          saveGpsEta(g.plate, activeSideFromTarget(target), r.eta, g.time);
+          if (r.trafficStatus) detail += "<b>📊 สถานะการคำนวณ:</b> " + esc(r.trafficStatus) + "<br>";
           if (r.nextSteps && r.nextSteps.length > 0) {
-            h += "<hr><b>🧭 เส้นทางข้างหน้า</b><br>";
+            detail += "<b>🧭 เส้นทางข้างหน้า</b><br>";
             for (var i = 0; i < r.nextSteps.length; i++) {
-              h += (i + 1) + ". " + esc(r.nextSteps[i]) + "<br>";
+              detail += (i + 1) + ". " + esc(r.nextSteps[i]) + "<br>";
             }
           }
         }
@@ -1109,24 +1139,32 @@
         h += "⏳ กำลังคำนวณ ETA...<br>";
       }
 
-      var verdict = "";
       if (state.pending === 0) {
         var passed = false;
         if (target.stopSequence != null && t && t.success) {
           passed = (t.nextSequence == null) ? true : Number(t.nextSequence) > Number(target.stopSequence);
         }
         if (passed) {
-          verdict = '<span style="color:#c2410c;font-size:16px;font-weight:bold;">❌ รถคันนี้ (' + esc(g.plate) + ") ผ่านจุดรอของคุณไปแล้วครับ</span>";
+          h += "<hr>" + '<span style="color:#c2410c;font-size:16px;font-weight:bold;">❌ รถคันนี้ (' + esc(g.plate) + ") ผ่านจุดรอของคุณไปแล้วครับ</span>";
         } else if (straight !== null && straight <= NEAR_KM) {
-          verdict = '<span style="color:#d32f2f;font-size:16px;font-weight:bold;">⚠️ รถคันนี้ (' + esc(g.plate) + ") เข้ามาในระยะ " + NEAR_KM + " กม. แล้ว! เตรียมตัวออกมารอได้เลยครับ</span>";
+          h += "<hr>" + '<span style="color:#d32f2f;font-size:16px;font-weight:bold;">⚠️ รถคันนี้ (' + esc(g.plate) + ") เข้ามาในระยะ " + NEAR_KM + " กม. แล้ว! เตรียมตัวออกมารอได้เลยครับ</span>";
         } else if (straight !== null) {
-          verdict = '<span style="color:#1976d2;">ℹ️ รถยังอยู่นอกรัศมีแจ้งเตือน (ห่างเส้นตรง ' + straight.toFixed(2) + " กม.)</span>";
+          detail = '<span style="color:#1976d2;">ℹ️ รถยังอยู่นอกรัศมีแจ้งเตือน (ห่างเส้นตรง ' + straight.toFixed(2) + " กม.)</span><br>" + detail;
         }
       }
-      if (verdict) h += "<hr>" + verdict;
+
+      if (detail) {
+        h += '<details class="gps-fold"' + (state.foldOpen ? " open" : "") + "><summary>รายละเอียดเพิ่มเติม</summary>" + detail + "</details>";
+      }
 
       h += "</div>";
       $("gpsResultText").innerHTML = h;
+      var det = $("gpsResultText").querySelector("details");
+      if (det) det.addEventListener("toggle", function () { state.foldOpen = det.open; });
+    }
+
+    function activeSideFromTarget(target) {
+      return target === TARGETS.saraburi ? "saraburi" : "suphan";
     }
 
     function handleUploadGPSImage() {
@@ -1184,7 +1222,7 @@
               function settle() {
                 state.pending--;
                 renderGps(state, target);
-                if (state.pending === 0) { finish(); if (routeOpen) refreshRouteBoard(); }
+                if (state.pending === 0) { finish(); renderBoard(); if (routeOpen) refreshRouteBoard(); }
               }
 
               google.script.run
