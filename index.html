@@ -247,10 +247,21 @@
     .van-badge small { opacity: 0.85; margin-left: 4px; }
     .stop-row.passed { color: #94a3b8; }
     .stop-row.passed::after { background: #e2e8f0; }
+    .stop-row.passed.has-van::after { background: #1d4ed8; box-shadow: 0 0 0 4px #bfdbfe; }
+    .stop-row.passed.has-van { color: #1e293b; }
     .pass-tag { display: inline-block; font-size: 0.75em; color: #64748b; margin-left: 6px; }
     .next-tag { display: inline-block; font-size: 0.75em; background: #dbeafe; color: #1d4ed8; border-radius: 999px; padding: 1px 8px; margin-left: 6px; font-weight: bold; }
     .stop-row.next-stop { font-weight: bold; }
-    .chev { position: absolute; left: -26px; bottom: -13px; z-index: 2; color: #1d4ed8; font-size: 15px; line-height: 5px; font-weight: bold; background: #fff; }
+    .stop-row.passed::before { border-left: 0; width: 2px; background: linear-gradient(to bottom, #e2e8f0 12px, #1d4ed8 12px); }
+    .stop-row.next-stop::before { border-left: 0; width: 2px; background: linear-gradient(to bottom, #1d4ed8 12px, #e2e8f0 12px); }
+    .stop-row.passed.next-stop::before { background: #1d4ed8; }
+    /* ขีดชี้ทิศ 3 ขีดบนเส้นระหว่างจุดที่ผ่านแล้วกับจุดต่อไป ไล่สว่างต่อกันเหมือนจอรถไฟฟ้า */
+    .chev { position: absolute; left: -14px; bottom: -12px; width: 14px; height: 24px; transform: translateX(-50%); z-index: 2; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+    .chev i { display: block; width: 7px; height: 7px; border-right: 2.5px solid #1d4ed8; border-bottom: 2.5px solid #1d4ed8; transform: rotate(45deg); margin-top: -3px; opacity: 0.2; animation: chevFlow 1.2s infinite; }
+    .chev i:nth-child(2) { animation-delay: 0.2s; }
+    .chev i:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes chevFlow { 0% { opacity: 0.15; } 30% { opacity: 1; } 60%, 100% { opacity: 0.15; } }
+    @media (prefers-reduced-motion: reduce) { .chev i { animation: none; opacity: 0.8; } }
     .gps-eta { display: block; font-size: 0.72em; color: #0f766e; font-weight: bold; }
     .gps-fold { margin-top: 10px; border-top: 1px solid #c8e6c9; padding-top: 8px; }
     .gps-fold summary { cursor: pointer; color: #1976d2; font-weight: bold; }
@@ -642,6 +653,7 @@
     var nextExpanded = false;
     var routeOpen = false;
     var routeScrollPending = false;
+    var routeLeadKey = "";
     var routeBoard = null;         // ผลจาก getRouteBoard: { suphan:{stops,totalMeters,targetProgress,tracked}, saraburi:{...} }
     var routeBoardAt = 0;
     var routeBoardLoading = false;
@@ -897,7 +909,7 @@
       rb.stops.forEach(function (s, i) {
         var cls = "stop-row" + (byNext[i] ? " has-van next-stop" : "") + (passedIdx[i] ? " passed" : "") + (i === targetIdx ? " target" : "");
         h += '<div class="' + cls + '">' + esc(s.name) +
-          (passedIdx[i] ? '<span class="pass-tag">ผ่านจุดนี้แล้ว</span><span class="chev">⌄<br>⌄<br>⌄</span>' : "") +
+          (passedIdx[i] ? '<span class="pass-tag">ผ่านจุดนี้แล้ว</span><span class="chev"><i></i><i></i><i></i></span>' : "") +
           (byNext[i] ? '<span class="next-tag">จุดต่อไป</span>' : "") +
           (i === targetIdx ? '<span class="stop-tag">📌 จุดรอของคุณ</span>' : "") +
           (byNext[i] ? "<div>" + byNext[i].map(badgeHtml).join("") + "</div>" : "") +
@@ -905,13 +917,20 @@
       });
       var prevTop = list.scrollTop;
       list.innerHTML = h;
+      var first = list.querySelector(".next-stop");
+      var leadKey = activeSide + "|" + (first ? first.textContent : "");
       if (routeScrollPending) {
-        var first = list.querySelector(".next-stop");
         if (first) list.scrollTop = Math.max(0, first.offsetTop - 90);
         routeScrollPending = false;
       } else {
         list.scrollTop = prevTop;
+        // รถนำเลื่อนไปจุดใหม่ ให้รายการเลื่อนตามอย่างนุ่มนวล
+        if (first && leadKey !== routeLeadKey && routeLeadKey.indexOf(activeSide + "|") === 0) {
+          try { list.scrollTo({ top: Math.max(0, first.offsetTop - 90), behavior: "smooth" }); }
+          catch (e) { list.scrollTop = Math.max(0, first.offsetTop - 90); }
+        }
       }
+      routeLeadKey = leadKey;
     }
 
     function refreshRouteBoard() {
