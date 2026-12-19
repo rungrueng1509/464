@@ -257,8 +257,8 @@
     .stop-row.next-stop::before { border-left: 0; width: 2px; background: linear-gradient(to bottom, #93c5fd 12px, #e2e8f0 12px); }
     .stop-row.passed.next-stop::before { background: #93c5fd; }
     /* ขีดชี้ทิศ 3 ขีดบนเส้นระหว่างจุดที่ผ่านแล้วกับจุดต่อไป ไล่สว่างต่อกันเหมือนจอรถไฟฟ้า */
-    .chev { position: absolute; left: -14px; bottom: -7px; width: 14px; height: 16px; transform: translateX(-50%); z-index: 1; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
-    .chev i { display: block; width: 6px; height: 6px; border-right: 2.5px solid #1d4ed8; border-bottom: 2.5px solid #1d4ed8; transform: rotate(45deg); margin-top: -2px; opacity: 0.2; animation: chevFlow 1.2s infinite; }
+    .chev { position: absolute; left: -21px; bottom: -7px; width: 14px; height: 16px; z-index: 1; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+    .chev i { display: block; width: 6px; height: 6px; border-right: 2px solid #1d4ed8; border-bottom: 2px solid #1d4ed8; transform: rotate(45deg); margin-top: -2px; opacity: 0.2; animation: chevFlow 1.2s infinite; }
     .chev i:nth-child(2) { animation-delay: 0.2s; }
     .chev i:nth-child(3) { animation-delay: 0.4s; }
     @keyframes chevFlow { 0% { opacity: 0.15; } 30% { opacity: 1; } 60%, 100% { opacity: 0.15; } }
