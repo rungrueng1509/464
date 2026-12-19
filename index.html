@@ -332,7 +332,7 @@
         <div id="past-list"></div>
       </div>
 
-      <div class="board-note">* เวลาถึงเป็นค่าประมาณ อาจคลาดเคลื่อนตามการจราจรหรือสถานการณ์หน้างาน <span style="color:#94a3b8;">(เวอร์ชันหน้าเว็บ 10)</span></div>
+      <div class="board-note">* เวลาถึงเป็นค่าประมาณ อาจคลาดเคลื่อนตามการจราจรหรือสถานการณ์หน้างาน <span style="color:#94a3b8;">(เวอร์ชันหน้าเว็บ 12)</span></div>
     </div>
 
     <!-- 📍 โซนตรวจสอบพิกัด GPS ตามเส้นทาง และ ETA -->
@@ -1185,13 +1185,16 @@
     }
 
     // บันทึกประวัติ GPS (ตัวเลขอย่างเดียว) ลงชีต GPS_LOG ไว้วิเคราะห์ปรับเวลาประมาณการ ล้มเหลวก็ไม่กระทบการใช้งาน
-    function scheduledDepartureFor(plate, sideKey) {
+    // หาเที่ยวตามตารางของรถคันนี้ ณ เวลาของภาพ GPS (ไม่ใช่เวลาปัจจุบัน) ใช้ได้เฉพาะภาพของวันนี้
+    function scheduledDepartureFor(plate, sideKey, gpsTime) {
       var trips = dayData && dayData[sideKey] ? dayData[sideKey] : [];
-      var now = bkkNowMinutes();
+      var m = String(gpsTime || "").match(/^(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})/);
+      if (!m || m[1] !== bkkDateIso()) return "";
+      var at = Number(m[2]) * 60 + Number(m[3]);
       var key = normPlate(plate);
       var found = "";
       trips.forEach(function (t) {
-        if (isAssigned(t) && normPlate(t.plate) === key && t.depMinutes <= now && now <= t.arrMinutes + 30) found = t.departure;
+        if (isAssigned(t) && normPlate(t.plate) === key && t.depMinutes - 10 <= at && at <= t.arrMinutes + 30) found = t.departure;
       });
       return found;
     }
@@ -1203,7 +1206,7 @@
       return gsr("logGpsReading", {
         plate: g.plate, side: target.routeSide, gpsTime: g.time, lat: g.lat, lon: g.lon, speed: g.speed,
         distanceFromRoad: t.distanceFromRoad, lastPassed: t.lastPassed, nextStop: t.nextStop,
-        eta: r && r.success ? r.eta : "", scheduledDeparture: scheduledDepartureFor(g.plate, sideKey)
+        eta: r && r.success ? r.eta : "", scheduledDeparture: scheduledDepartureFor(g.plate, sideKey, g.time)
       }).catch(function () {});
     }
 
@@ -1212,6 +1215,41 @@
     }
 
     var MAX_GPS_FILES = 8;
+
+    function isRateLimit(msg) { return /\b429\b|rate limit/i.test(String(msg || "")); }
+
+    function shortAiErr(msg) {
+      msg = String(msg || "");
+      if (isRateLimit(msg)) return "ติดข้อจำกัดความถี่ของ AI (Groq) ลองใหม่อีกครั้งภายหลัง";
+      return msg.length > 160 ? msg.slice(0, 160) + "…" : msg;
+    }
+
+    function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+    // AI (Groq แผนฟรี) อ่านได้จำกัดต่อนาที ถ้าติดจะรอตามเวลาที่ระบบแจ้งแล้วลองใหม่ ไม่เกิน 3 ครั้งต่อรูป
+    async function readGpsWithRetry(dataUrl, i, n, out, alive) {
+      var res = null;
+      for (var attempt = 0; attempt < 4; attempt++) {
+        try {
+          res = await gsr("parseGPSImageWithAI", dataUrl);
+        } catch (err) {
+          res = { success: false, error: errText(err) };
+        }
+        if (res && res.success) return res;
+        var msg = res && res.error ? res.error : "";
+        if (!isRateLimit(msg) || attempt === 3) return res;
+
+        var m = String(msg).match(/try again in ([\d.]+)\s*(ms|s)/i);
+        var wait = m ? (m[2].toLowerCase() === "ms" ? parseFloat(m[1]) / 1000 : parseFloat(m[1])) : 15;
+        wait = Math.min(Math.ceil(wait) + 2, 40);
+        for (var sec = wait; sec > 0; sec--) {
+          if (!alive()) return res;
+          out.textContent = "⏳ AI อ่านได้จำกัดต่อนาที รออีก " + sec + " วินาที แล้วอ่านภาพ " + (i + 1) + "/" + n + " ต่อ...";
+          await sleep(1000);
+        }
+      }
+      return res;
+    }
 
     function gsr(name) {
       var args = Array.prototype.slice.call(arguments, 1);
@@ -1237,7 +1275,8 @@
       }
 
       var allFiles = Array.prototype.slice.call(fileInput.files);
-      var files = allFiles.slice(0, MAX_GPS_FILES);
+      // ถ้าเลือกมาเยอะ ใช้ 8 รูปที่ใหม่สุด (ตามเวลาที่ไฟล์ถูกสร้าง)
+      var files = allFiles.slice().sort(function (a, b) { return (b.lastModified || 0) - (a.lastModified || 0); }).slice(0, MAX_GPS_FILES);
       var n = files.length;
 
       var myId = ++gpsRequestId;
@@ -1258,12 +1297,12 @@
         gpsRequestId++;
         finish();
         out.innerHTML = '<span class="err">⚠️ ใช้เวลานานผิดปกติ กรุณากดตรวจสอบอีกครั้ง (ถ้าเป็นซ้ำ ลองเลือกรูปน้อยลง)</span>';
-      }, GPS_WATCHDOG_MS * n);
+      }, 150000 * n);
 
       (async function run() {
         var errors = [];
         if (allFiles.length > MAX_GPS_FILES) {
-          errors.push("เลือกมา " + allFiles.length + " รูป ระบบอ่านให้ไม่เกิน " + MAX_GPS_FILES + " รูปต่อครั้ง");
+          errors.push("เลือกมา " + allFiles.length + " รูป ระบบอ่านเฉพาะ " + MAX_GPS_FILES + " รูปที่ใหม่สุดต่อครั้ง (AI อ่านได้ประมาณ 3 รูปต่อนาที)");
         }
 
         // 1) เตรียมรูป แล้วให้ AI อ่านทีละรูป (ไม่ยิงพร้อมกันเพื่อไม่ให้ติดข้อจำกัดความถี่ของ AI)
@@ -1274,12 +1313,13 @@
           try {
             var dataUrl = await prepareImage(files[i], 1600);
             if (!alive()) return;
-            var res = await gsr("parseGPSImageWithAI", dataUrl);
+            var res = await readGpsWithRetry(dataUrl, i, n, out, alive);
+            if (!alive()) return;
             if (res && res.success) readings.push(res);
-            else errors.push("ภาพที่ " + (i + 1) + ": " + (res && res.error ? res.error : "ไม่พบข้อมูล"));
+            else errors.push("ภาพที่ " + (i + 1) + ": " + shortAiErr(res && res.error ? res.error : "ไม่พบข้อมูล"));
           } catch (err) {
             if (!alive()) return;
-            errors.push("ภาพที่ " + (i + 1) + ": " + errText(err));
+            errors.push("ภาพที่ " + (i + 1) + ": " + shortAiErr(errText(err)));
           }
         }
         if (!alive()) return;
@@ -1303,7 +1343,7 @@
         var cardOrder = [];
         readings.forEach(function (g, idx) {
           var isLatest = latestOf[normPlate(g.plate)] === idx;
-          var st = { gps: g, track: null, route: null, trackErr: null, routeErr: null, pending: isLatest ? 2 : 1, box: null };
+          var st = { gps: g, track: null, route: null, trackErr: null, routeErr: null, pending: 2, box: null };
           if (isLatest) {
             st.box = document.createElement("div");
             st.box.style.cssText = "margin-bottom: 14px; padding-bottom: 10px; border-bottom: 2px solid #c8e6c9;";
@@ -1326,13 +1366,13 @@
           var isLatest = !!st.box;
           out.dataset.progress = (k + 1) + "/" + states.length;
 
-          // ETA ของภาพล่าสุดต่อคันเท่านั้น (ประหยัดโควตา) ทำพร้อมกับการอัปเดตจุดจอดได้
-          if (isLatest) {
+          // คำนวณ ETA ทุกภาพ (เพื่อเก็บเปรียบเทียบกับเวลาจริงในประวัติ) ทำพร้อมกับการอัปเดตจุดจอดได้
+          {
             routePromises.push(
               gsr("calculateRouteETAFromGPS", g.lat, g.lon, target.lat, target.lon, target.name)
                 .then(function (route) { this.route = route || { success: false, error: "ไม่พบข้อมูล" }; }.bind(st))
                 .catch(function (err) { this.routeErr = errText(err); }.bind(st))
-                .then(function () { this.pending--; if (alive()) renderGps(this, target, this.box); }.bind(st))
+                .then(function () { this.pending--; if (alive() && this.box) renderGps(this, target, this.box); }.bind(st))
             );
           }
 
