@@ -252,12 +252,12 @@
     .pass-tag { display: inline-block; font-size: 0.75em; color: #64748b; margin-left: 6px; }
     .next-tag { display: inline-block; font-size: 0.75em; background: #dbeafe; color: #1d4ed8; border-radius: 999px; padding: 1px 8px; margin-left: 6px; font-weight: bold; }
     .stop-row.next-stop { font-weight: bold; }
-    .stop-row.passed::before { border-left: 0; width: 2px; background: linear-gradient(to bottom, #e2e8f0 12px, #1d4ed8 12px); }
-    .stop-row.next-stop::before { border-left: 0; width: 2px; background: linear-gradient(to bottom, #1d4ed8 12px, #e2e8f0 12px); }
-    .stop-row.passed.next-stop::before { background: #1d4ed8; }
+    .stop-row.passed::before { border-left: 0; width: 2px; background: linear-gradient(to bottom, #e2e8f0 12px, #93c5fd 12px); }
+    .stop-row.next-stop::before { border-left: 0; width: 2px; background: linear-gradient(to bottom, #93c5fd 12px, #e2e8f0 12px); }
+    .stop-row.passed.next-stop::before { background: #93c5fd; }
     /* ขีดชี้ทิศ 3 ขีดบนเส้นระหว่างจุดที่ผ่านแล้วกับจุดต่อไป ไล่สว่างต่อกันเหมือนจอรถไฟฟ้า */
-    .chev { position: absolute; left: -14px; bottom: -12px; width: 14px; height: 24px; transform: translateX(-50%); z-index: 2; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
-    .chev i { display: block; width: 7px; height: 7px; border-right: 2.5px solid #1d4ed8; border-bottom: 2.5px solid #1d4ed8; transform: rotate(45deg); margin-top: -3px; opacity: 0.2; animation: chevFlow 1.2s infinite; }
+    .chev { position: absolute; left: -14px; bottom: -8px; width: 14px; height: 18px; transform: translateX(-50%); z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+    .chev i { display: block; width: 6px; height: 6px; border-right: 2.5px solid #1d4ed8; border-bottom: 2.5px solid #1d4ed8; transform: rotate(45deg); margin-top: -2px; opacity: 0.2; animation: chevFlow 1.2s infinite; }
     .chev i:nth-child(2) { animation-delay: 0.2s; }
     .chev i:nth-child(3) { animation-delay: 0.4s; }
     @keyframes chevFlow { 0% { opacity: 0.15; } 30% { opacity: 1; } 60%, 100% { opacity: 0.15; } }
