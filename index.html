@@ -332,7 +332,7 @@
         <div id="past-list"></div>
       </div>
 
-      <div class="board-note">* เวลาถึงเป็นค่าประมาณ อาจคลาดเคลื่อนตามการจราจรหรือสถานการณ์หน้างาน <span style="color:#94a3b8;">(เวอร์ชันหน้าเว็บ 8)</span></div>
+      <div class="board-note">* เวลาถึงเป็นค่าประมาณ อาจคลาดเคลื่อนตามการจราจรหรือสถานการณ์หน้างาน <span style="color:#94a3b8;">(เวอร์ชันหน้าเว็บ 10)</span></div>
     </div>
 
     <!-- 📍 โซนตรวจสอบพิกัด GPS ตามเส้นทาง และ ETA -->
@@ -345,8 +345,8 @@
       </select>
       <div id="gpsSideNote" style="margin-bottom: 12px; font-size: 0.9em; color: #166534; background: #dcfce7; border-radius: 6px; padding: 6px 10px;"></div>
 
-      <label style="font-weight: bold; display: block; margin-bottom: 5px;">อัปโหลดรูปภาพหน้าจอ DLT GPS:</label>
-      <input type="file" id="gpsImageInput" accept="image/*" style="margin-bottom: 12px; display: block;">
+      <label style="font-weight: bold; display: block; margin-bottom: 5px;">อัปโหลดรูปภาพหน้าจอ DLT GPS (เลือกได้หลายรูปพร้อมกัน):</label>
+      <input type="file" id="gpsImageInput" accept="image/*" multiple style="margin-bottom: 12px; display: block;">
 
       <button id="gpsCheckBtn" type="button" class="gps-btn" onclick="handleUploadGPSImage()">
         🚀 ตรวจสอบพิกัด ระยะทาง และเวลา
@@ -1094,7 +1094,8 @@
     // ===================== ตรวจสอบภาพ GPS: ตำแหน่งตามเส้นทาง + ETA =====================
     var gpsRequestId = 0;
 
-    function renderGps(state, target) {
+    function renderGps(state, target, box) {
+      box = box || $("gpsResultText");
       var g = state.gps;
       var t = state.track;
       var r = state.route;
@@ -1178,13 +1179,46 @@
       }
 
       h += "</div>";
-      $("gpsResultText").innerHTML = h;
-      var det = $("gpsResultText").querySelector("details");
+      box.innerHTML = h;
+      var det = box.querySelector("details");
       if (det) det.addEventListener("toggle", function () { state.foldOpen = det.open; });
+    }
+
+    // บันทึกประวัติ GPS (ตัวเลขอย่างเดียว) ลงชีต GPS_LOG ไว้วิเคราะห์ปรับเวลาประมาณการ ล้มเหลวก็ไม่กระทบการใช้งาน
+    function scheduledDepartureFor(plate, sideKey) {
+      var trips = dayData && dayData[sideKey] ? dayData[sideKey] : [];
+      var now = bkkNowMinutes();
+      var key = normPlate(plate);
+      var found = "";
+      trips.forEach(function (t) {
+        if (isAssigned(t) && normPlate(t.plate) === key && t.depMinutes <= now && now <= t.arrMinutes + 30) found = t.departure;
+      });
+      return found;
+    }
+
+    function logGpsToSheetAsync(state, target) {
+      var g = state.gps, t = state.track, r = state.route;
+      if (!g || !t || !t.success) return Promise.resolve();
+      var sideKey = activeSideFromTarget(target);
+      return gsr("logGpsReading", {
+        plate: g.plate, side: target.routeSide, gpsTime: g.time, lat: g.lat, lon: g.lon, speed: g.speed,
+        distanceFromRoad: t.distanceFromRoad, lastPassed: t.lastPassed, nextStop: t.nextStop,
+        eta: r && r.success ? r.eta : "", scheduledDeparture: scheduledDepartureFor(g.plate, sideKey)
+      }).catch(function () {});
     }
 
     function activeSideFromTarget(target) {
       return target === TARGETS.saraburi ? "saraburi" : "suphan";
+    }
+
+    var MAX_GPS_FILES = 8;
+
+    function gsr(name) {
+      var args = Array.prototype.slice.call(arguments, 1);
+      return new Promise(function (resolve, reject) {
+        var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
+        r[name].apply(r, args);
+      });
     }
 
     function handleUploadGPSImage() {
@@ -1201,6 +1235,10 @@
         out.innerHTML = '<span class="err">❌ กรุณาเลือกจุดรอของคุณ</span>';
         return;
       }
+
+      var allFiles = Array.prototype.slice.call(fileInput.files);
+      var files = allFiles.slice(0, MAX_GPS_FILES);
+      var n = files.length;
 
       var myId = ++gpsRequestId;
       var finished = false;
@@ -1219,54 +1257,112 @@
         if (!alive()) return;
         gpsRequestId++;
         finish();
-        out.innerHTML = '<span class="err">⚠️ ใช้เวลานานผิดปกติ กรุณากดตรวจสอบอีกครั้ง (ถ้าเป็นซ้ำ ลองรูปที่เล็กลง)</span>';
-      }, GPS_WATCHDOG_MS);
+        out.innerHTML = '<span class="err">⚠️ ใช้เวลานานผิดปกติ กรุณากดตรวจสอบอีกครั้ง (ถ้าเป็นซ้ำ ลองเลือกรูปน้อยลง)</span>';
+      }, GPS_WATCHDOG_MS * n);
 
-      prepareImage(fileInput.files[0], 1600)
-        .then(function (dataUrl) {
+      (async function run() {
+        var errors = [];
+        if (allFiles.length > MAX_GPS_FILES) {
+          errors.push("เลือกมา " + allFiles.length + " รูป ระบบอ่านให้ไม่เกิน " + MAX_GPS_FILES + " รูปต่อครั้ง");
+        }
+
+        // 1) เตรียมรูป แล้วให้ AI อ่านทีละรูป (ไม่ยิงพร้อมกันเพื่อไม่ให้ติดข้อจำกัดความถี่ของ AI)
+        var readings = [];
+        for (var i = 0; i < n; i++) {
           if (!alive()) return;
-          out.textContent = "⏳ AI กำลังอ่านข้อมูลจากภาพ GPS...";
+          out.textContent = "⏳ AI กำลังอ่านภาพ GPS " + (i + 1) + "/" + n + "...";
+          try {
+            var dataUrl = await prepareImage(files[i], 1600);
+            if (!alive()) return;
+            var res = await gsr("parseGPSImageWithAI", dataUrl);
+            if (res && res.success) readings.push(res);
+            else errors.push("ภาพที่ " + (i + 1) + ": " + (res && res.error ? res.error : "ไม่พบข้อมูล"));
+          } catch (err) {
+            if (!alive()) return;
+            errors.push("ภาพที่ " + (i + 1) + ": " + errText(err));
+          }
+        }
+        if (!alive()) return;
 
-          google.script.run
-            .withSuccessHandler(function (res) {
-              if (!alive()) return;
-              if (!res || !res.success) {
-                out.innerHTML = '<span class="err">❌ อ่านข้อมูล GPS ไม่สำเร็จ: ' + esc(res ? res.error : "ไม่พบข้อมูล") + "</span>";
-                finish();
-                return;
-              }
-
-              var state = { gps: res, track: null, route: null, trackErr: null, routeErr: null, pending: 2 };
-              renderGps(state, target);
-
-              function settle() {
-                state.pending--;
-                renderGps(state, target);
-                if (state.pending === 0) { finish(); renderBoard(); if (routeOpen) refreshRouteBoard(); }
-              }
-
-              google.script.run
-                .withSuccessHandler(function (track) { if (!alive()) return; state.track = track || { success: false, error: "ไม่พบข้อมูล" }; settle(); })
-                .withFailureHandler(function (err) { if (!alive()) return; state.trackErr = errText(err); settle(); })
-                .updateRouteTracking(res.plate, res.lat, res.lon, target.routeSide, res.time);
-
-              google.script.run
-                .withSuccessHandler(function (route) { if (!alive()) return; state.route = route || { success: false, error: "ไม่พบข้อมูล" }; settle(); })
-                .withFailureHandler(function (err) { if (!alive()) return; state.routeErr = errText(err); settle(); })
-                .calculateRouteETAFromGPS(res.lat, res.lon, target.lat, target.lon, target.name);
-            })
-            .withFailureHandler(function (err) {
-              if (!alive()) return;
-              out.innerHTML = '<span class="err">❌ ระบบล้มเหลว: ' + esc(errText(err)) + "</span>";
-              finish();
-            })
-            .parseGPSImageWithAI(dataUrl);
-        })
-        .catch(function (err) {
-          if (!alive()) return;
-          out.innerHTML = '<span class="err">❌ ' + esc(errText(err)) + "</span>";
+        if (readings.length === 0) {
+          out.innerHTML = errors.map(function (m) { return '<div class="err">❌ อ่านข้อมูล GPS ไม่สำเร็จ — ' + esc(m) + "</div>"; }).join("");
           finish();
+          return;
+        }
+
+        // 2) เรียงตามเวลาใน GPS เก่า → ใหม่ เพื่อให้สถานะจุดจอดเดินหน้าถูกลำดับ
+        readings.sort(function (a, b) { return String(a.time).localeCompare(String(b.time)); });
+        var latestOf = {};
+        readings.forEach(function (g, idx) { latestOf[normPlate(g.plate)] = idx; });
+
+        // การ์ดผลลัพธ์: แสดงเฉพาะภาพล่าสุดของแต่ละคัน (ใหม่สุดอยู่บน) ภาพก่อนหน้าบันทึกประวัติอย่างเดียว
+        out.innerHTML = "";
+        var summary = document.createElement("div");
+        out.appendChild(summary);
+        var states = [];
+        var cardOrder = [];
+        readings.forEach(function (g, idx) {
+          var isLatest = latestOf[normPlate(g.plate)] === idx;
+          var st = { gps: g, track: null, route: null, trackErr: null, routeErr: null, pending: isLatest ? 2 : 1, box: null };
+          if (isLatest) {
+            st.box = document.createElement("div");
+            st.box.style.cssText = "margin-bottom: 14px; padding-bottom: 10px; border-bottom: 2px solid #c8e6c9;";
+            cardOrder.push(st);
+          }
+          states.push(st);
         });
+        cardOrder.reverse().forEach(function (st) { out.appendChild(st.box); renderGps(st, target, st.box); });
+
+        var olderCount = readings.length - cardOrder.length;
+        var note = "อ่านสำเร็จ " + readings.length + " ภาพ";
+        if (olderCount > 0) note += " (ภาพก่อนหน้าของรถคันเดียวกัน " + olderCount + " ภาพ ใช้อัปเดตสถานะและบันทึกประวัติ)";
+        summary.innerHTML = '<div style="font-size:0.85em;color:#166534;margin-bottom:8px;">✅ ' + esc(note) + "</div>" +
+          errors.map(function (m) { return '<div class="warn" style="font-size:0.85em;">⚠️ ' + esc(m) + "</div>"; }).join("");
+
+        var routePromises = [];
+        for (var k = 0; k < states.length; k++) {
+          if (!alive()) return;
+          var st = states[k], g = st.gps;
+          var isLatest = !!st.box;
+          out.dataset.progress = (k + 1) + "/" + states.length;
+
+          // ETA ของภาพล่าสุดต่อคันเท่านั้น (ประหยัดโควตา) ทำพร้อมกับการอัปเดตจุดจอดได้
+          if (isLatest) {
+            routePromises.push(
+              gsr("calculateRouteETAFromGPS", g.lat, g.lon, target.lat, target.lon, target.name)
+                .then(function (route) { this.route = route || { success: false, error: "ไม่พบข้อมูล" }; }.bind(st))
+                .catch(function (err) { this.routeErr = errText(err); }.bind(st))
+                .then(function () { this.pending--; if (alive()) renderGps(this, target, this.box); }.bind(st))
+            );
+          }
+
+          // อัปเดตจุดจอดต้องทำทีละภาพตามลำดับเวลา
+          try {
+            var track = await gsr("updateRouteTracking", g.plate, g.lat, g.lon, target.routeSide, g.time);
+            st.track = track || { success: false, error: "ไม่พบข้อมูล" };
+          } catch (err) {
+            st.trackErr = errText(err);
+          }
+          st.pending--;
+          if (!alive()) return;
+          if (isLatest) renderGps(st, target, st.box);
+        }
+        await Promise.all(routePromises);
+        if (!alive()) return;
+
+        finish();
+        renderBoard();
+        if (routeOpen) refreshRouteBoard();
+
+        // 3) บันทึกประวัติทีละแถว (หลังแสดงผลแล้ว ไม่ทำให้ผู้ใช้รอ)
+        for (var j = 0; j < states.length; j++) {
+          try { await logGpsToSheetAsync(states[j], target); } catch (e) {}
+        }
+      })().catch(function (err) {
+        if (!alive()) return;
+        out.innerHTML = '<span class="err">❌ ' + esc(errText(err)) + "</span>";
+        finish();
+      });
     }
 
     // ===================== เริ่มทำงาน =====================
