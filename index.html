@@ -332,7 +332,7 @@
         <div id="past-list"></div>
       </div>
 
-      <div class="board-note">* เวลาถึงเป็นค่าประมาณ อาจคลาดเคลื่อนตามการจราจรหรือสถานการณ์หน้างาน <span style="color:#94a3b8;">(เวอร์ชันหน้าเว็บ 12)</span></div>
+      <div class="board-note">* เวลาถึงเป็นค่าประมาณ อาจคลาดเคลื่อนตามการจราจรหรือสถานการณ์หน้างาน <span style="color:#94a3b8;">(เวอร์ชันหน้าเว็บ 13)</span></div>
     </div>
 
     <!-- 📍 โซนตรวจสอบพิกัด GPS ตามเส้นทาง และ ETA -->
@@ -402,6 +402,8 @@
       saraburi: { name: "ฝั่งสระบุรี",   lat: 14.593648, lon: 100.450982, routeSide: "สระบุรี",   stopSequence: null }
     };
     var NEAR_KM = 3;
+    var PASS_TARGET_M = 150;       // เลยจุดรอไปเกินนี้ (ตามเส้นทาง) ถือว่าผ่านแล้ว
+    var PASS_CHECK_OFF_M = 400;    // ใช้ตัดสินได้เมื่อรถอยู่ห่างเส้นทางไม่เกินนี้
     var GPS_STALE_MIN = 10;
     var OFF_ROUTE_M = 200;
     var GPS_WATCHDOG_MS = 90000;
@@ -1101,6 +1103,12 @@
       var r = state.route;
       var h = '<div style="line-height:1.9;">';
 
+      // รถผ่านจุดรอไปแล้ว? (ระยะของรถบนเส้นทางเกินระยะของจุดรอ และรถอยู่บนเส้นทางจริง ไม่ใช่ห่างเกิน)
+      var pr = state.prog;
+      var passedByRoute = !!(pr && isFinite(pr.van) && isFinite(pr.target) &&
+        pr.vanOff <= PASS_CHECK_OFF_M && pr.targetOff <= PASS_CHECK_OFF_M * 2 &&
+        pr.van > pr.target + PASS_TARGET_M);
+
       h += "<b>🚐 ป้ายทะเบียนรถ:</b><br>" +
         '<span style="color:#d81b60;font-size:18px;font-weight:bold;">' + esc(g.plate) + "</span><br>";
       h += "<b>⏱️ เวลาอัปเดต GPS:</b> " + esc(g.time) + "<br>";
@@ -1140,10 +1148,13 @@
           h += '<span class="err">❌ ข้อมูลระยะทางหรือเวลาไม่ถูกต้อง</span><br>';
           straight = null;
         } else {
-          h += "<b>📏 ระยะทางตามถนน:</b> " + roadKm.toFixed(2) + " กม.<br>";
-          h += "<b>🕒 เวลาที่คาดว่าจะถึง:</b><br>" +
-            '<span style="color:#e65100;font-size:25px;font-weight:bold;">' + esc(r.eta) + " น.</span><br>";
-          saveGpsEta(g.plate, activeSideFromTarget(target), r.eta, g.time);
+          if (passedByRoute) {
+            h += '<span class="warn">รถคันนี้อยู่เลยจุดรอของคุณไปแล้ว จึงไม่แสดงเวลาที่คาดว่าจะถึง</span><br>';
+          } else {
+            h += "<b>📏 ระยะทางตามถนน:</b> " + roadKm.toFixed(2) + " กม.<br>";
+            h += "<b>🕒 เวลาที่คาดว่าจะถึง:</b><br>" +
+              '<span style="color:#e65100;font-size:25px;font-weight:bold;">' + esc(r.eta) + " น.</span><br>";
+          }
           if (r.trafficStatus) detail += "<b>📊 สถานะการคำนวณ:</b> " + esc(r.trafficStatus) + "<br>";
           if (r.nextSteps && r.nextSteps.length > 0) {
             detail += "<b>🧭 เส้นทางข้างหน้า</b><br>";
@@ -1164,6 +1175,14 @@
         var passed = false;
         if (target.stopSequence != null && t && t.success) {
           passed = (t.nextSequence == null) ? true : Number(t.nextSequence) > Number(target.stopSequence);
+        }
+        if (passedByRoute) passed = true;
+        // เก็บเวลาถึงจาก GPS ไว้แสดงต่อท้ายแถวเที่ยว ต่อเมื่อรถยังไม่ผ่านจุดรอ (ถ้าผ่านแล้วลบของเดิมทิ้ง)
+        if (passed) {
+          delete gpsEtaMap[normPlate(g.plate)];
+          try { localStorage.setItem(GPS_ETA_KEY, JSON.stringify(gpsEtaMap)); } catch (e) {}
+        } else if (r && r.success && r.eta) {
+          saveGpsEta(g.plate, activeSideFromTarget(target), r.eta, g.time);
         }
         if (passed) {
           h += "<hr>" + '<span style="color:#c2410c;font-size:16px;font-weight:bold;">❌ รถคันนี้ (' + esc(g.plate) + ") ผ่านจุดรอของคุณไปแล้วครับ</span>";
@@ -1343,7 +1362,7 @@
         var cardOrder = [];
         readings.forEach(function (g, idx) {
           var isLatest = latestOf[normPlate(g.plate)] === idx;
-          var st = { gps: g, track: null, route: null, trackErr: null, routeErr: null, pending: 2, box: null };
+          var st = { gps: g, track: null, route: null, trackErr: null, routeErr: null, pending: 3, box: null, prog: null };
           if (isLatest) {
             st.box = document.createElement("div");
             st.box.style.cssText = "margin-bottom: 14px; padding-bottom: 10px; border-bottom: 2px solid #c8e6c9;";
@@ -1375,6 +1394,14 @@
                 .then(function () { this.pending--; if (alive() && this.box) renderGps(this, target, this.box); }.bind(st))
             );
           }
+
+          // ตรวจว่ารถผ่านจุดรอไปแล้วหรือยัง (เทียบระยะบนเส้นทางของรถกับของจุดรอ)
+          routePromises.push(
+            gsr("getGpsProgress", target.routeSide, g.lat, g.lon, target.lat, target.lon)
+              .then(function (pr) { this.prog = pr || null; }.bind(st))
+              .catch(function () { this.prog = null; }.bind(st))
+              .then(function () { this.pending--; if (alive() && this.box) renderGps(this, target, this.box); }.bind(st))
+          );
 
           // อัปเดตจุดจอดต้องทำทีละภาพตามลำดับเวลา
           try {
