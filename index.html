@@ -266,6 +266,207 @@
     .gps-eta { display: block; font-size: 0.72em; color: #0f766e; font-weight: bold; }
     .gps-fold { margin-top: 10px; border-top: 1px solid #c8e6c9; padding-top: 8px; }
     .gps-fold summary { cursor: pointer; color: #1976d2; font-weight: bold; }
+    /* ===== v14: หน้าตาแบบ TSB (เน้นมือถือ) ===== */
+    body { padding: 0; }
+    .container { max-width: 560px; padding: 0; border-radius: 0; box-shadow: none; }
+    .app-head { background: linear-gradient(135deg, #1d4ed8, #1e3a8a); color: #fff; padding: 16px 14px 14px; }
+    .app-head h2 { color: #fff; margin: 0 0 4px; font-size: 1.45em; }
+    .app-head .current-time-banner { background: none; box-shadow: none; padding: 0; margin: 0 0 12px; font-size: 0.95em; font-weight: normal; opacity: 0.9; }
+    .up-fold { background: #fff; color: #1e293b; border-radius: 999px; }
+    .up-fold[open] { border-radius: 14px; }
+    .up-fold summary { list-style: none; cursor: pointer; padding: 13px 18px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+    .up-fold summary::-webkit-details-marker { display: none; }
+    .up-fold summary::after { content: "▾"; color: #64748b; }
+    .up-fold[open] summary::after { content: "▴"; }
+    .up-body { padding: 0 14px 14px; }
+    .container > .pwa-bar { margin: 12px; }
+    #alertMsg { padding: 0 12px; }
+    #alertMsg:empty { display: none; }
+    .gps-box { margin: 16px 12px 20px; }
+    .side-tabs { border: none; border-radius: 0; }
+    .side-tab { padding: 14px 14px 12px; font-size: 1.2em; font-weight: 700; background: #d9dde3; color: #9aa3af; }
+    .side-tab small { font-size: 0.72em; margin-top: 2px; }
+    .side-tab.active { background: #ffffff; color: #0f172a; }
+    .day-strip { border: none; background: #e5e7eb; font-size: 0.95em; padding: 10px 14px; }
+    .board { border: none; border-radius: 0; padding: 16px 14px; margin: 0; }
+    .board-title { font-size: 1.3em; margin-bottom: 12px; }
+    .board-note { font-size: 0.85em; }
+    .trip-row { padding: 14px; border-radius: 16px; margin-bottom: 12px; background: #ffffff; box-shadow: 0 1px 6px rgba(15, 23, 42, 0.08); }
+    .tr-n { font-size: 1.05em; }
+    .chip { font-size: 0.8em; padding: 3px 10px; white-space: nowrap; flex-shrink: 0; }
+    .tr-top { gap: 8px; }
+    .tr-times { gap: 14px; }
+    .tr-times small { font-size: 0.8em; }
+    .tr-times b { font-size: 2em; line-height: 1.15; }
+    .tr-van { font-size: 0.95em; margin-top: 8px; }
+    .alert-btn { padding: 6px 12px; font-size: 0.9em; border-radius: 6px; }
+    .next-table { font-size: 1em; }
+    .next-table th { padding: 12px 6px; white-space: nowrap; font-size: 0.92em; }
+    .next-table td { padding: 13px 6px; }
+    .next-table td.tm { font-size: 1.15em; }
+    .next-table td:nth-child(2) { color: #475569; font-size: 1.05em; white-space: nowrap; }
+    .next-table td small { font-size: 0.8em; white-space: nowrap; }
+    .toggle-btn-sub { min-height: 48px; font-size: 1em; margin-top: 12px; }
+    .stop-row { font-size: 1em; padding: 9px 0; }
+    @media (min-width: 600px) {
+      body { padding: 16px; }
+      .container { border-radius: 14px; overflow: hidden; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08); }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header class="app-head">
+      <h2>🚍 ค้นหาทะเบียน สาย 464</h2>
+      <div id="currentTimeBanner" class="current-time-banner">
+        🚍 เที่ยวรถปัจจุบัน (กำลังโหลด...)
+      </div>
+      <details class="up-fold" id="upFold">
+        <summary>📸 อัปโหลดตารางเดินรถวันนี้</summary>
+        <div class="up-body">
+          <input type="file" id="scheduleFiles" accept="image/*" multiple>
+          <div class="hint">💡 สามารถกดเลือกไฟล์ภาพพร้อมกัน 2 รูป (รูปซ้ายและขวา) ได้เลยครับ</div>
+          <button id="uploadScheduleBtn" type="button" onclick="uploadSchedule()">อัปเดตตาราง</button>
+          <div id="status"></div>
+        </div>
+      </details>
+    </header>
+
+    <div id="pwaInstallBanner" class="pwa-bar">
+      <div>📲 ติดตั้งเป็นแอปบนหน้าจอหลักเพื่อเปิดใช้งานได้สะดวกขึ้น</div>
+      <button id="pwaInstallBtn" type="button" class="pwa-install-btn">ติดตั้งแอปสาย 464</button>
+    </div>
+
+    <div id="alertMsg"></div>
+
+    <!-- 🚍 ตารางเดินรถ (สลับฝั่งด้วยแถบ) -->
+    <div class="side-tabs" id="sideTabs">
+      <button type="button" class="side-tab active" data-side="suphan">ฝั่งสุพรรณบุรี<small>ออกจากสุพรรณบุรี</small></button>
+      <button type="button" class="side-tab" data-side="saraburi">ฝั่งสระบุรี<small>ออกจากสระบุรี</small></button>
+    </div>
+    <div class="day-strip" id="dayStrip">กำลังโหลดข้อมูล...</div>
+    <div class="board" id="board">
+      <div class="board-title">🚍 เที่ยวที่กำลังให้บริการ</div>
+      <div id="inservice-container">กำลังโหลดข้อมูล...</div>
+
+      <div id="next-wrap" style="display: none;">
+        <div class="board-title" style="margin-top: 14px;">⏰ เที่ยวถัดไป</div>
+        <table class="next-table">
+          <thead><tr><th>เวลาออก</th><th>ถึงโดยประมาณ</th><th>รถ</th></tr></thead>
+          <tbody id="next-body"></tbody>
+        </table>
+        <button id="toggleNextBtn" type="button" class="toggle-btn-sub" onclick="toggleNextAll()" style="display: none;"></button>
+      </div>
+
+      <button id="toggleRouteBtn" type="button" class="toggle-btn-sub" onclick="toggleRouteView()">
+        🚏 ดูจุดจอดและตำแหน่งรถ
+      </button>
+      <div id="route-container" class="past-list-container">
+        <div class="route-legend">
+          <span style="color:#1e3a8a;">■</span> ตำแหน่งจริงจาก GPS (ไม่เกิน 5 นาทีที่แล้ว)<br>
+          <span style="color:#1e3a8a;">▢</span> ประมาณการจากเวลาออก ไม่ใช่ตำแหน่งจริง
+        </div>
+        <div id="route-status" class="board-note"></div>
+        <div id="route-list" class="route-list"></div>
+      </div>
+
+      <button id="togglePastBtn" type="button" class="toggle-btn-sub" onclick="toggleSidePast()">
+        👁️ ดูเที่ยวรถที่ผ่านไปแล้ว
+      </button>
+      <div id="past-container" class="past-list-container">
+        <div style="font-weight: bold; font-size: 0.9em; color: #475569; margin-bottom: 4px;">⏳ รอบเวลาที่ให้บริการแล้ว:</div>
+        <div id="past-list"></div>
+      </div>
+
+      <div class="board-note">* เวลาถึงเป็นค่าประมาณ อาจคลาดเคลื่อนตามการจราจรหรือสถานการณ์หน้างาน <span style="color:#94a3b8;">(เวอร์ชันหน้าเว็บ 14)</span></div>
+    </div>
+
+    <!-- 📍 โซนตรวจสอบพิกัด GPS ตามเส้นทาง และ ETA -->
+    <div class="gps-box">
+      <h3 style="margin-top: 0; color: #2e7d32;">🔍 ตรวจสอบตำแหน่งรถและระยะทางจากภาพ GPS</h3>
+
+      <select id="targetSideSelect" style="display: none;">
+        <option value="suphan">suphan</option>
+        <option value="saraburi">saraburi</option>
+      </select>
+      <div id="gpsSideNote" style="margin-bottom: 12px; font-size: 0.9em; color: #166534; background: #dcfce7; border-radius: 6px; padding: 6px 10px;"></div>
+
+      <label style="font-weight: bold; display: block; margin-bottom: 5px;">อัปโหลดรูปภาพหน้าจอ DLT GPS (เลือกได้หลายรูปพร้อมกัน):</label>
+      <input type="file" id="gpsImageInput" accept="image/*" multiple style="margin-bottom: 12px; display: block;">
+
+      <button id="gpsCheckBtn" type="button" class="gps-btn" onclick="handleUploadGPSImage()">
+        🚀 ตรวจสอบพิกัด ระยะทาง และเวลา
+      </button>
+
+      <div id="gpsResultText" style="margin-top: 15px; font-size: 14px; color: #333; line-height: 1.6;"></div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+
+  <script src="gas-shim.js"></script>
+
+  <script>
+    // ===================== PWA Setup =====================
+    var deferredInstallPrompt = null;
+
+    window.addEventListener("beforeinstallprompt", function (e) {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      var banner = document.getElementById("pwaInstallBanner");
+      if (banner) banner.style.display = "block";
+    });
+
+    window.addEventListener("appinstalled", function () {
+      deferredInstallPrompt = null;
+      var banner = document.getElementById("pwaInstallBanner");
+      if (banner) banner.style.display = "none";
+    });
+
+    (function initPwa() {
+      var installBtn = document.getElementById("pwaInstallBtn");
+      if (installBtn) {
+        installBtn.addEventListener("click", function () {
+          if (!deferredInstallPrompt) return;
+          deferredInstallPrompt.prompt();
+          deferredInstallPrompt.userChoice.finally(function () {
+            deferredInstallPrompt = null;
+            var banner = document.getElementById("pwaInstallBanner");
+            if (banner) banner.style.display = "none";
+          });
+        });
+      }
+
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("sw.js").catch(function () {});
+      }
+    })();
+
+    // ===================== ตั้งค่า =====================
+    var TARGETS = {
+      suphan:   { name: "ฝั่งสุพรรณบุรี", lat: 14.579401, lon: 100.288170, routeSide: "สุพรรณบุรี", stopSequence: null },
+      saraburi: { name: "ฝั่งสระบุรี",   lat: 14.593648, lon: 100.450982, routeSide: "สระบุรี",   stopSequence: null }
+    };
+    var NEAR_KM = 3;
+    var PASS_TARGET_M = 150;       // เลยจุดรอไปเกินนี้ (ตามเส้นทาง) ถือว่าผ่านแล้ว
+    var PASS_CHECK_OFF_M = 400;    // ใช้ตัดสินได้เมื่อรถอยู่ห่างเส้นทางไม่เกินนี้
+    var GPS_STALE_MIN = 10;
+    var OFF_ROUTE_M = 200;
+    var GPS_WATCHDOG_MS = 90000;
+    var SCHEDULE_WATCHDOG_MS = 120000;
+    var REFRESH_MS = 300000;
+
+    // ===================== ฟังก์ชันช่วย =====================
+    functin-items: center; justify-content: center; pointer-events: none; }
+    .chev i { display: block; width: 6px; height: 6px; border-right: 2px solid #1d4ed8; border-bottom: 2px solid #1d4ed8; transform: rotate(45deg); margin-top: -2px; opacity: 0.2; animation: chevFlow 1.2s infinite; }
+    .chev i:nth-child(2) { animation-delay: 0.2s; }
+    .chev i:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes chevFlow { 0% { opacity: 0.15; } 30% { opacity: 1; } 60%, 100% { opacity: 0.15; } }
+    @media (prefers-reduced-motion: reduce) { .chev i { animation: none; opacity: 0.8; } }
+    .gps-eta { display: block; font-size: 0.72em; color: #0f766e; font-weight: bold; }
+    .gps-fold { margin-top: 10px; border-top: 1px solid #c8e6c9; padding-top: 8px; }
+    .gps-fold summary { cursor: pointer; color: #1976d2; font-weight: bold; }
   </style>
 </head>
 <body>
