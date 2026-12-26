@@ -322,6 +322,16 @@
     .side-board[data-side="suphan"].is-active .side-head { box-shadow: inset 0 -4px 0 #3b82f6; }
     .side-board[data-side="saraburi"].is-active .side-head { box-shadow: inset 0 -4px 0 #10b981; }
     .board-note.foot { padding: 0 14px 4px; }
+    .wait-card { margin-bottom: 14px; padding: 14px; border-radius: 16px; background: linear-gradient(135deg, #eff6ff, #e0f2fe); border: 1px solid #bfdbfe; }
+    .wait-card .wc-label { font-size: 0.88em; color: #1e3a8a; font-weight: bold; }
+    .wait-card .wc-main { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
+    .wait-card .wc-time { font-size: 2.3em; font-weight: 800; color: #1d4ed8; line-height: 1.1; }
+    .wait-card .wc-time small { font-size: 0.4em; font-weight: normal; color: #475569; margin-right: 6px; }
+    .wait-card .wc-in { font-weight: bold; padding: 5px 14px; border-radius: 999px; background: #dbeafe; color: #1d4ed8; white-space: nowrap; }
+    .wait-card .wc-in.soon { background: #dcfce7; color: #15803d; }
+    .wait-card .wc-van { margin-top: 6px; font-weight: bold; color: #1e293b; }
+    .wait-card .wc-sub { font-size: 0.85em; color: #475569; margin-top: 6px; line-height: 1.5; }
+    .wait-card .wc-late { font-size: 0.85em; color: #b45309; margin-top: 6px; line-height: 1.5; }
     @media (max-width: 999px) {
       .side-board:not(.is-active) { display: none; }
     }
@@ -367,7 +377,7 @@
       <button type="button" class="side-tab" data-side="saraburi">ฝั่งสระบุรี<small>ออกจากสระบุรี</small></button>
     </div>
     <div class="boards" id="boards"></div>
-    <div class="board-note foot">* เวลาถึงเป็นค่าประมาณ อาจคลาดเคลื่อนตามการจราจรหรือสถานการณ์หน้างาน <span style="color:#94a3b8;">(เวอร์ชันหน้าเว็บ 15)</span></div>
+    <div class="board-note foot">* เวลาถึงเป็นค่าประมาณ อาจคลาดเคลื่อนตามการจราจรหรือสถานการณ์หน้างาน <span style="color:#94a3b8;">(เวอร์ชันหน้าเว็บ 16)</span></div>
 
     <!-- 📍 โซนตรวจสอบพิกัด GPS ตามเส้นทาง และ ETA -->
     <div class="gps-box">
@@ -723,6 +733,7 @@
           '<div class="side-head" data-side="' + sd + '"><span class="gps-pick">📌 ใช้ตรวจ GPS</span><b>' + names[sd][0] + "</b><small>" + names[sd][1] + "</small></div>" +
           '<div class="day-strip">กำลังโหลดข้อมูล...</div>' +
           '<div class="board">' +
+            '<div class="wait-card" style="display: none;"></div>' +
             '<div class="board-title">🚍 เที่ยวที่กำลังให้บริการ</div>' +
             '<div class="inservice">กำลังโหลดข้อมูล...</div>' +
             '<div class="next-wrap" style="display: none;">' +
@@ -744,6 +755,62 @@
       });
       document.getElementById("boards").innerHTML = html;
     })();
+
+    // ---------- การ์ดรถคันถัดไปที่จะถึงจุดรอ ----------
+    function hmToMin(str) {
+      var m = String(str || "").match(/(\d{1,2}):(\d{2})/);
+      return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+    }
+    function minToHm(min) {
+      min = ((Math.round(min) % 1440) + 1440) % 1440;
+      return String(Math.floor(min / 60)).padStart(2, "0") + ":" + String(min % 60).padStart(2, "0");
+    }
+    function vanShort(t) {
+      return isAssigned(t) ? "เบอร์ " + esc(t.sideNum) + " (" + esc(t.plate) + ")" : "เที่ยวที่ยังไม่ระบุรถ";
+    }
+    function renderWaitCard(side, root, trips, now) {
+      var el = qs(root, ".wait-card");
+      if (!el) return;
+      var thai = SIDE_THAI[side];
+      var upcoming = [];
+      var recent = null;
+      trips.forEach(function (t) {
+        var min = t.arrMinutes;
+        var gps = false;
+        var ge = isAssigned(t) ? gpsEtaFor(t, side) : null;
+        if (ge) {
+          var g = hmToMin(ge.eta);
+          if (g !== null) { min = g; gps = true; }
+        }
+        var item = { t: t, min: min, gps: gps };
+        if (min >= now) upcoming.push(item);
+        else if (now - min <= 10 && t.depMinutes <= now) recent = item;
+      });
+      upcoming.sort(function (a, b) { return a.min - b.min; });
+
+      var h = '<div class="wc-label">🚏 รถคันถัดไปที่จะถึงจุดรอ (' + esc(TARGETS[side].name) + ")</div>";
+      var n = upcoming[0];
+      if (!n) {
+        h += '<div class="wc-sub">ไม่มีรถคันถัดไปแล้วในวันนี้</div>';
+      } else {
+        var diff = n.min - now;
+        var t = n.t;
+        h += '<div class="wc-main"><div class="wc-time"><small>ประมาณ</small>' + minToHm(n.min) + "</div>" +
+          '<div class="wc-in' + (diff <= 15 ? " soon" : "") + '">' + (diff <= 0 ? "กำลังจะถึง" : "อีก " + fmtDuration(diff)) + "</div></div>" +
+          '<div class="wc-van">' + vanShort(t) + (isAssigned(t) && diff > 0 ? alertBtnHtml(t, thai) : "") + "</div>" +
+          '<div class="wc-sub">' + (n.gps ? "คำนวณจากตำแหน่ง GPS ล่าสุด"
+            : "ประมาณจากเวลาออก " + esc(t.departure) + " น." + (t.depMinutes > now ? " (ยังไม่ออกจากต้นทาง)" : "")) + "</div>";
+        if (upcoming[1]) {
+          h += '<div class="wc-sub">ถัดไป: ' + vanShort(upcoming[1].t) + " ประมาณ " + minToHm(upcoming[1].min) + " น.</div>";
+        }
+      }
+      if (recent) {
+        h += '<div class="wc-late">คันก่อนหน้า ' + vanShort(recent.t) + " ประมาณ " + minToHm(recent.min) +
+          " น. (เลยเวลาประมาณมา " + Math.max(1, Math.round(now - recent.min)) + " นาที ถ้ายังไม่เห็นรถ อาจกำลังมาถึง)</div>";
+      }
+      el.innerHTML = h;
+      el.style.display = "block";
+    }
 
     function isWide() {
       try { return window.matchMedia("(min-width: 1000px)").matches; } catch (e) { return false; }
@@ -785,6 +852,8 @@
       if (trips.length === 0) {
         strip.textContent = "วันที่ " + bkkDateText() + " · ยังไม่มีตารางเดินรถ";
         box.textContent = "ยังไม่มีตารางเดินรถวันนี้ (อัปโหลดตารางด้านบน)";
+        var wcEmpty = qs(root, ".wait-card");
+        if (wcEmpty) wcEmpty.style.display = "none";
         pastBox.innerHTML = "";
         toggleBtn.style.display = "none";
         pastWrap.style.display = "none";
@@ -797,6 +866,7 @@
       routeBtn.style.display = "";
 
       var now = bkkNowMinutes();
+      renderWaitCard(side, root, trips, now);
       strip.innerHTML = "<span>วันที่ " + bkkDateText() + "</span><span>เที่ยวแรก <b>" + esc(trips[0].departure) +
         "</b> · เที่ยวสุดท้าย <b>" + esc(trips[trips.length - 1].departure) + "</b></span>";
 
