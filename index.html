@@ -312,6 +312,27 @@
       body { padding: 16px; }
       .container { border-radius: 14px; overflow: hidden; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08); }
     }
+    /* ===== v15: จอกว้างแสดงสองฝั่งพร้อมกันแบบ TSB ===== */
+    .side-head { display: none; cursor: pointer; padding: 14px 14px 12px; background: #d9dde3; color: #64748b; line-height: 1.3; }
+    .side-head b { display: block; font-size: 1.2em; }
+    .side-head small { display: block; font-size: 0.8em; }
+    .side-head .gps-pick { display: none; float: right; font-size: 0.75em; background: #dcfce7; color: #166534; border-radius: 999px; padding: 2px 10px; font-weight: bold; }
+    .side-board.is-active .side-head { background: #ffffff; color: #0f172a; }
+    .side-board.is-active .side-head .gps-pick { display: inline-block; }
+    .side-board[data-side="suphan"].is-active .side-head { box-shadow: inset 0 -4px 0 #3b82f6; }
+    .side-board[data-side="saraburi"].is-active .side-head { box-shadow: inset 0 -4px 0 #10b981; }
+    .board-note.foot { padding: 0 14px 4px; }
+    @media (max-width: 999px) {
+      .side-board:not(.is-active) { display: none; }
+    }
+    @media (min-width: 1000px) {
+      .container { max-width: 1180px; }
+      .side-tabs { display: none; }
+      .boards { display: grid; grid-template-columns: 1fr 1fr; }
+      .side-head { display: block; }
+      .side-board + .side-board { border-left: 1px solid #e2e8f0; }
+      .route-list { max-height: 50vh; }
+    }
   </style>
 </head>
 <body>
@@ -345,196 +366,8 @@
       <button type="button" class="side-tab active" data-side="suphan">ฝั่งสุพรรณบุรี<small>ออกจากสุพรรณบุรี</small></button>
       <button type="button" class="side-tab" data-side="saraburi">ฝั่งสระบุรี<small>ออกจากสระบุรี</small></button>
     </div>
-    <div class="day-strip" id="dayStrip">กำลังโหลดข้อมูล...</div>
-    <div class="board" id="board">
-      <div class="board-title">🚍 เที่ยวที่กำลังให้บริการ</div>
-      <div id="inservice-container">กำลังโหลดข้อมูล...</div>
-
-      <div id="next-wrap" style="display: none;">
-        <div class="board-title" style="margin-top: 14px;">⏰ เที่ยวถัดไป</div>
-        <table class="next-table">
-          <thead><tr><th>เวลาออก</th><th>ถึงโดยประมาณ</th><th>รถ</th></tr></thead>
-          <tbody id="next-body"></tbody>
-        </table>
-        <button id="toggleNextBtn" type="button" class="toggle-btn-sub" onclick="toggleNextAll()" style="display: none;"></button>
-      </div>
-
-      <button id="toggleRouteBtn" type="button" class="toggle-btn-sub" onclick="toggleRouteView()">
-        🚏 ดูจุดจอดและตำแหน่งรถ
-      </button>
-      <div id="route-container" class="past-list-container">
-        <div class="route-legend">
-          <span style="color:#1e3a8a;">■</span> ตำแหน่งจริงจาก GPS (ไม่เกิน 5 นาทีที่แล้ว)<br>
-          <span style="color:#1e3a8a;">▢</span> ประมาณการจากเวลาออก ไม่ใช่ตำแหน่งจริง
-        </div>
-        <div id="route-status" class="board-note"></div>
-        <div id="route-list" class="route-list"></div>
-      </div>
-
-      <button id="togglePastBtn" type="button" class="toggle-btn-sub" onclick="toggleSidePast()">
-        👁️ ดูเที่ยวรถที่ผ่านไปแล้ว
-      </button>
-      <div id="past-container" class="past-list-container">
-        <div style="font-weight: bold; font-size: 0.9em; color: #475569; margin-bottom: 4px;">⏳ รอบเวลาที่ให้บริการแล้ว:</div>
-        <div id="past-list"></div>
-      </div>
-
-      <div class="board-note">* เวลาถึงเป็นค่าประมาณ อาจคลาดเคลื่อนตามการจราจรหรือสถานการณ์หน้างาน <span style="color:#94a3b8;">(เวอร์ชันหน้าเว็บ 14)</span></div>
-    </div>
-
-    <!-- 📍 โซนตรวจสอบพิกัด GPS ตามเส้นทาง และ ETA -->
-    <div class="gps-box">
-      <h3 style="margin-top: 0; color: #2e7d32;">🔍 ตรวจสอบตำแหน่งรถและระยะทางจากภาพ GPS</h3>
-
-      <select id="targetSideSelect" style="display: none;">
-        <option value="suphan">suphan</option>
-        <option value="saraburi">saraburi</option>
-      </select>
-      <div id="gpsSideNote" style="margin-bottom: 12px; font-size: 0.9em; color: #166534; background: #dcfce7; border-radius: 6px; padding: 6px 10px;"></div>
-
-      <label style="font-weight: bold; display: block; margin-bottom: 5px;">อัปโหลดรูปภาพหน้าจอ DLT GPS (เลือกได้หลายรูปพร้อมกัน):</label>
-      <input type="file" id="gpsImageInput" accept="image/*" multiple style="margin-bottom: 12px; display: block;">
-
-      <button id="gpsCheckBtn" type="button" class="gps-btn" onclick="handleUploadGPSImage()">
-        🚀 ตรวจสอบพิกัด ระยะทาง และเวลา
-      </button>
-
-      <div id="gpsResultText" style="margin-top: 15px; font-size: 14px; color: #333; line-height: 1.6;"></div>
-    </div>
-  </div>
-
-  <script src="config.js"></script>
-
-  <script src="gas-shim.js"></script>
-
-  <script>
-    // ===================== PWA Setup =====================
-    var deferredInstallPrompt = null;
-
-    window.addEventListener("beforeinstallprompt", function (e) {
-      e.preventDefault();
-      deferredInstallPrompt = e;
-      var banner = document.getElementById("pwaInstallBanner");
-      if (banner) banner.style.display = "block";
-    });
-
-    window.addEventListener("appinstalled", function () {
-      deferredInstallPrompt = null;
-      var banner = document.getElementById("pwaInstallBanner");
-      if (banner) banner.style.display = "none";
-    });
-
-    (function initPwa() {
-      var installBtn = document.getElementById("pwaInstallBtn");
-      if (installBtn) {
-        installBtn.addEventListener("click", function () {
-          if (!deferredInstallPrompt) return;
-          deferredInstallPrompt.prompt();
-          deferredInstallPrompt.userChoice.finally(function () {
-            deferredInstallPrompt = null;
-            var banner = document.getElementById("pwaInstallBanner");
-            if (banner) banner.style.display = "none";
-          });
-        });
-      }
-
-      if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("sw.js").catch(function () {});
-      }
-    })();
-
-    // ===================== ตั้งค่า =====================
-    var TARGETS = {
-      suphan:   { name: "ฝั่งสุพรรณบุรี", lat: 14.579401, lon: 100.288170, routeSide: "สุพรรณบุรี", stopSequence: null },
-      saraburi: { name: "ฝั่งสระบุรี",   lat: 14.593648, lon: 100.450982, routeSide: "สระบุรี",   stopSequence: null }
-    };
-    var NEAR_KM = 3;
-    var PASS_TARGET_M = 150;       // เลยจุดรอไปเกินนี้ (ตามเส้นทาง) ถือว่าผ่านแล้ว
-    var PASS_CHECK_OFF_M = 400;    // ใช้ตัดสินได้เมื่อรถอยู่ห่างเส้นทางไม่เกินนี้
-    var GPS_STALE_MIN = 10;
-    var OFF_ROUTE_M = 200;
-    var GPS_WATCHDOG_MS = 90000;
-    var SCHEDULE_WATCHDOG_MS = 120000;
-    var REFRESH_MS = 300000;
-
-    // ===================== ฟังก์ชันช่วย =====================
-    functin-items: center; justify-content: center; pointer-events: none; }
-    .chev i { display: block; width: 6px; height: 6px; border-right: 2px solid #1d4ed8; border-bottom: 2px solid #1d4ed8; transform: rotate(45deg); margin-top: -2px; opacity: 0.2; animation: chevFlow 1.2s infinite; }
-    .chev i:nth-child(2) { animation-delay: 0.2s; }
-    .chev i:nth-child(3) { animation-delay: 0.4s; }
-    @keyframes chevFlow { 0% { opacity: 0.15; } 30% { opacity: 1; } 60%, 100% { opacity: 0.15; } }
-    @media (prefers-reduced-motion: reduce) { .chev i { animation: none; opacity: 0.8; } }
-    .gps-eta { display: block; font-size: 0.72em; color: #0f766e; font-weight: bold; }
-    .gps-fold { margin-top: 10px; border-top: 1px solid #c8e6c9; padding-top: 8px; }
-    .gps-fold summary { cursor: pointer; color: #1976d2; font-weight: bold; }
-  </style>
-</head>
-<body>
-
-  <div class="container">
-    <h2>🚍 ค้นหาทะเบียน สาย 464</h2>
-
-    <div id="pwaInstallBanner" class="pwa-bar">
-      <div>📲 ติดตั้งเป็นแอปบนหน้าจอหลักเพื่อเปิดใช้งานได้สะดวกขึ้น</div>
-      <button id="pwaInstallBtn" type="button" class="pwa-install-btn">ติดตั้งแอปสาย 464</button>
-    </div>
-
-    <div id="currentTimeBanner" class="current-time-banner">
-      🚍 เที่ยวรถปัจจุบัน (กำลังโหลด...)
-    </div>
-
-    <div id="alertMsg"></div>
-
-    <!-- 📷 ส่วนอัปโหลดตารางเดินรถ -->
-    <div class="card upload-section">
-      <h3>📸 อัปโหลดตารางเดินรถวันนี้</h3>
-      <input type="file" id="scheduleFiles" accept="image/*" multiple>
-      <div class="hint">💡 สามารถกดเลือกไฟล์ภาพพร้อมกัน 2 รูป (รูปซ้ายและขวา) ได้เลยครับ</div>
-      <button id="uploadScheduleBtn" type="button" onclick="uploadSchedule()">อัปเดตตาราง</button>
-      <div id="status"></div>
-    </div>
-
-    <!-- 🚍 ตารางเดินรถ (สลับฝั่งด้วยแถบ) -->
-    <div class="side-tabs" id="sideTabs">
-      <button type="button" class="side-tab active" data-side="suphan">ฝั่งสุพรรณบุรี<small>ออกจากสุพรรณบุรี</small></button>
-      <button type="button" class="side-tab" data-side="saraburi">ฝั่งสระบุรี<small>ออกจากสระบุรี</small></button>
-    </div>
-    <div class="day-strip" id="dayStrip">กำลังโหลดข้อมูล...</div>
-    <div class="board" id="board">
-      <div class="board-title">🚍 เที่ยวที่กำลังให้บริการ</div>
-      <div id="inservice-container">กำลังโหลดข้อมูล...</div>
-
-      <div id="next-wrap" style="display: none;">
-        <div class="board-title" style="margin-top: 14px;">⏰ เที่ยวถัดไป</div>
-        <table class="next-table">
-          <thead><tr><th>เวลาออก</th><th>ถึงโดยประมาณ</th><th>รถ</th></tr></thead>
-          <tbody id="next-body"></tbody>
-        </table>
-        <button id="toggleNextBtn" type="button" class="toggle-btn-sub" onclick="toggleNextAll()" style="display: none;"></button>
-      </div>
-
-      <button id="toggleRouteBtn" type="button" class="toggle-btn-sub" onclick="toggleRouteView()">
-        🚏 ดูจุดจอดและตำแหน่งรถ
-      </button>
-      <div id="route-container" class="past-list-container">
-        <div class="route-legend">
-          <span style="color:#1e3a8a;">■</span> ตำแหน่งจริงจาก GPS (ไม่เกิน 5 นาทีที่แล้ว)<br>
-          <span style="color:#1e3a8a;">▢</span> ประมาณการจากเวลาออก ไม่ใช่ตำแหน่งจริง
-        </div>
-        <div id="route-status" class="board-note"></div>
-        <div id="route-list" class="route-list"></div>
-      </div>
-
-      <button id="togglePastBtn" type="button" class="toggle-btn-sub" onclick="toggleSidePast()">
-        👁️ ดูเที่ยวรถที่ผ่านไปแล้ว
-      </button>
-      <div id="past-container" class="past-list-container">
-        <div style="font-weight: bold; font-size: 0.9em; color: #475569; margin-bottom: 4px;">⏳ รอบเวลาที่ให้บริการแล้ว:</div>
-        <div id="past-list"></div>
-      </div>
-
-      <div class="board-note">* เวลาถึงเป็นค่าประมาณ อาจคลาดเคลื่อนตามการจราจรหรือสถานการณ์หน้างาน <span style="color:#94a3b8;">(เวอร์ชันหน้าเว็บ 13)</span></div>
-    </div>
+    <div class="boards" id="boards"></div>
+    <div class="board-note foot">* เวลาถึงเป็นค่าประมาณ อาจคลาดเคลื่อนตามการจราจรหรือสถานการณ์หน้างาน <span style="color:#94a3b8;">(เวอร์ชันหน้าเว็บ 15)</span></div>
 
     <!-- 📍 โซนตรวจสอบพิกัด GPS ตามเส้นทาง และ ETA -->
     <div class="gps-box">
@@ -769,7 +602,8 @@
     var SIDE_KEY = "active_side_v1";
     var dayData = null;
     var activeSide = "suphan";
-    var pastOpen = false;
+    var SIDES = ["suphan", "saraburi"];
+    var pastOpen = { suphan: false, saraburi: false };
 
     try {
       var savedSide = localStorage.getItem(SIDE_KEY);
@@ -823,21 +657,21 @@
       try { localStorage.setItem(GPS_ETA_KEY, JSON.stringify(gpsEtaMap)); } catch (e) {}
     }
 
-    function gpsEtaFor(t) {
+    function gpsEtaFor(t, side) {
       var e = gpsEtaMap[normPlate(t.plate)];
-      if (!e || e.side !== activeSide) return null;
+      if (!e || e.side !== side) return null;
       var age = gpsAgeMinutes(e.gpsTime);
       if (age === null || age < -2 || age > GPS_FRESH_MIN) return null;
       return e;
     }
 
-    function tripRowHtml(t, no, state, thai) {
+    function tripRowHtml(t, no, state, thai, side) {
       var chip = state === "wait" ? '<span class="chip wait">รอออก</span>'
         : state === "arrived" ? '<span class="chip arrived">ถึงแล้ว</span>'
         : '<span class="chip run">กำลังเดินทาง</span>';
       var gpsNote = "";
       if (state === "run" && isAssigned(t)) {
-        var ge = gpsEtaFor(t);
+        var ge = gpsEtaFor(t, side);
         if (ge) gpsNote = '<span class="gps-eta">(' + esc(ge.eta) + " จาก GPS)</span>";
       }
       return '<div class="trip-row">' +
@@ -854,10 +688,13 @@
 
     var GPS_FRESH_MIN = 5;         // ตำแหน่งจริงเก่าเกินนี้ (นาที) จะไม่ใช้ แล้วใช้ประมาณการแทน
     var NEXT_LIMIT = 6;            // จำนวนเที่ยวถัดไปที่แสดงก่อนกดดูเพิ่ม
-    var nextExpanded = false;
-    var routeOpen = false;
-    var routeScrollPending = false;
-    var routeLeadKey = "";
+    var nextExpanded = { suphan: false, saraburi: false };
+    var routeOpen = { suphan: false, saraburi: false };
+    var routeScrollPending = { suphan: false, saraburi: false };
+    var routeLeadKey = { suphan: "", saraburi: "" };
+    function anyRouteOpen() { return routeOpen.suphan || routeOpen.saraburi; }
+    function boardRoot(side) { return document.querySelector('.side-board[data-side="' + side + '"]'); }
+    function qs(root, sel) { return root.querySelector(sel); }
     var routeBoard = null;         // ผลจาก getRouteBoard: { suphan:{stops,totalMeters,targetProgress,tracked}, saraburi:{...} }
     var routeBoardAt = 0;
     var routeBoardLoading = false;
@@ -877,26 +714,73 @@
       btn.style.color = open ? "#b91c1c" : "#334155";
     }
 
-    function renderBoard() {
-      var strip = $("dayStrip");
-      var box = $("inservice-container");
-      var pastBox = $("past-list");
-      var pastWrap = $("past-container");
-      var toggleBtn = $("togglePastBtn");
-      var nextWrap = $("next-wrap");
-      var routeBtn = $("toggleRouteBtn");
-      var routeWrap = $("route-container");
-      if (!strip || !box) return;
+    // ---------- สร้างกระดานของแต่ละฝั่ง ----------
+    (function buildBoards() {
+      var names = { suphan: ["ฝั่งสุพรรณบุรี", "ออกจากสุพรรณบุรี"], saraburi: ["ฝั่งสระบุรี", "ออกจากสระบุรี"] };
+      var html = "";
+      ["suphan", "saraburi"].forEach(function (sd) {
+        html += '<section class="side-board" data-side="' + sd + '">' +
+          '<div class="side-head" data-side="' + sd + '"><span class="gps-pick">📌 ใช้ตรวจ GPS</span><b>' + names[sd][0] + "</b><small>" + names[sd][1] + "</small></div>" +
+          '<div class="day-strip">กำลังโหลดข้อมูล...</div>' +
+          '<div class="board">' +
+            '<div class="board-title">🚍 เที่ยวที่กำลังให้บริการ</div>' +
+            '<div class="inservice">กำลังโหลดข้อมูล...</div>' +
+            '<div class="next-wrap" style="display: none;">' +
+              '<div class="board-title" style="margin-top: 14px;">⏰ เที่ยวถัดไป</div>' +
+              '<table class="next-table"><thead><tr><th>เวลาออก</th><th>ถึงโดยประมาณ</th><th>รถ</th></tr></thead><tbody class="next-body"></tbody></table>' +
+              '<button type="button" class="toggle-btn-sub toggle-next" onclick="toggleNextAll(\'' + sd + '\')" style="display: none;"></button>' +
+            "</div>" +
+            '<button type="button" class="toggle-btn-sub toggle-route" onclick="toggleRouteView(\'' + sd + '\')">🚏 ดูจุดจอดและตำแหน่งรถ</button>' +
+            '<div class="route-container past-list-container">' +
+              '<div class="route-legend"><span style="color:#1e3a8a;">■</span> ตำแหน่งจริงจาก GPS (ไม่เกิน 5 นาทีที่แล้ว)<br><span style="color:#1e3a8a;">▢</span> ประมาณการจากเวลาออก ไม่ใช่ตำแหน่งจริง</div>' +
+              '<div class="route-status board-note"></div><div class="route-list"></div>' +
+            "</div>" +
+            '<button type="button" class="toggle-btn-sub toggle-past" onclick="toggleSidePast(\'' + sd + '\')">👁️ ดูเที่ยวรถที่ผ่านไปแล้ว</button>' +
+            '<div class="past-container past-list-container">' +
+              '<div style="font-weight: bold; font-size: 0.9em; color: #475569; margin-bottom: 4px;">⏳ รอบเวลาที่ให้บริการแล้ว:</div>' +
+              '<div class="past-list"></div>' +
+            "</div>" +
+          "</div></section>";
+      });
+      document.getElementById("boards").innerHTML = html;
+    })();
 
-      var thai = SIDE_THAI[activeSide];
+    function isWide() {
+      try { return window.matchMedia("(min-width: 1000px)").matches; } catch (e) { return false; }
+    }
+
+    function updateActiveUi() {
       $("targetSideSelect").value = activeSide;
-      $("gpsSideNote").textContent = "📌 ตรวจตำแหน่งสำหรับ " + TARGETS[activeSide].name + " (ตามแท็บที่เลือกด้านบน)";
-
+      $("gpsSideNote").textContent = "📌 ตรวจตำแหน่งสำหรับ " + TARGETS[activeSide].name +
+        (isWide() ? " (ตามฝั่งที่เลือก คลิกที่หัวฝั่งเพื่อเปลี่ยน)" : " (ตามแท็บที่เลือกด้านบน)");
       Array.prototype.forEach.call(document.querySelectorAll(".side-tab"), function (b) {
         b.classList.toggle("active", b.dataset.side === activeSide);
       });
+      SIDES.forEach(function (sd) {
+        var r = boardRoot(sd);
+        if (r) r.classList.toggle("is-active", sd === activeSide);
+      });
+    }
 
-      var trips = dayData && dayData[activeSide] ? dayData[activeSide] : [];
+    function renderBoard() {
+      updateActiveUi();
+      SIDES.forEach(renderSideBoard);
+    }
+
+    function renderSideBoard(side) {
+      var root = boardRoot(side);
+      if (!root) return;
+      var strip = qs(root, ".day-strip");
+      var box = qs(root, ".inservice");
+      var pastBox = qs(root, ".past-list");
+      var pastWrap = qs(root, ".past-container");
+      var toggleBtn = qs(root, ".toggle-past");
+      var nextWrap = qs(root, ".next-wrap");
+      var routeBtn = qs(root, ".toggle-route");
+      var routeWrap = qs(root, ".route-container");
+
+      var thai = SIDE_THAI[side];
+      var trips = dayData && dayData[side] ? dayData[side] : [];
 
       if (trips.length === 0) {
         strip.textContent = "วันที่ " + bkkDateText() + " · ยังไม่มีตารางเดินรถ";
@@ -934,15 +818,15 @@
       var html = "";
       show.forEach(function (t) {
         var state = t.depMinutes > now ? "wait" : (t.arrMinutes <= now ? "arrived" : "run");
-        html += tripRowHtml(t, trips.indexOf(t) + 1, state, thai);
+        html += tripRowHtml(t, trips.indexOf(t) + 1, state, thai, side);
       });
       if (past.length > 0 && future.length === 0) {
         html += '<div class="board-note">ไม่มีเที่ยวถัดไปแล้วในวันนี้</div>';
       }
       box.innerHTML = html;
 
-      renderNextTable(rest);
-      renderRoute(trips, now);
+      renderNextTable(side, root, rest);
+      renderRoute(side, root, trips, now);
 
       // รายการที่ออกไปแล้ว (ใหม่สุดอยู่บน)
       var pastHtml = "";
@@ -958,15 +842,15 @@
       }
       pastBox.innerHTML = pastHtml;
 
-      pastWrap.style.display = pastOpen ? "block" : "none";
-      setToggleStyle(toggleBtn, pastOpen, "🙈 ปิดรายการเที่ยวรถที่ผ่านไปแล้ว", "👁️ ดูเที่ยวรถที่ผ่านไปแล้ว");
+      pastWrap.style.display = pastOpen[side] ? "block" : "none";
+      setToggleStyle(toggleBtn, pastOpen[side], "🙈 ปิดรายการเที่ยวรถที่ผ่านไปแล้ว", "👁️ ดูเที่ยวรถที่ผ่านไปแล้ว");
     }
 
     // ---------- เที่ยวถัดไป (ตาราง เวลาออก | ถึง | รถ) ----------
-    function renderNextTable(rest) {
-      var wrap = $("next-wrap");
-      var body = $("next-body");
-      var btn = $("toggleNextBtn");
+    function renderNextTable(side, root, rest) {
+      var wrap = qs(root, ".next-wrap");
+      var body = qs(root, ".next-body");
+      var btn = qs(root, ".toggle-next");
 
       if (rest.length === 0) {
         wrap.style.display = "none";
@@ -974,7 +858,7 @@
       }
       wrap.style.display = "block";
 
-      var list = nextExpanded ? rest : rest.slice(0, NEXT_LIMIT);
+      var list = nextExpanded[side] ? rest : rest.slice(0, NEXT_LIMIT);
       body.innerHTML = list.map(function (t) {
         var van = isAssigned(t)
           ? "เบอร์ " + esc(t.sideNum) + "<br><small>" + esc(t.plate) + "</small>"
@@ -984,14 +868,14 @@
 
       if (rest.length > NEXT_LIMIT) {
         btn.style.display = "";
-        setToggleStyle(btn, nextExpanded, "🙈 แสดงน้อยลง", "👁️ ดูเที่ยวถัดไปทั้งหมด (" + rest.length + " เที่ยว)");
+        setToggleStyle(btn, nextExpanded[side], "🙈 แสดงน้อยลง", "👁️ ดูเที่ยวถัดไปทั้งหมด (" + rest.length + " เที่ยว)");
       } else {
         btn.style.display = "none";
       }
     }
 
-    function toggleNextAll() {
-      nextExpanded = !nextExpanded;
+    function toggleNextAll(side) {
+      nextExpanded[side] = !nextExpanded[side];
       renderBoard();
     }
 
@@ -1052,20 +936,20 @@
       return '<span class="van-badge' + (mk.kind === "est" ? " est" : "") + '">' + label + extra + "</span>";
     }
 
-    function renderRoute(trips, now) {
-      var wrap = $("route-container");
-      var btn = $("toggleRouteBtn");
-      var list = $("route-list");
-      var status = $("route-status");
+    function renderRoute(side, root, trips, now) {
+      var wrap = qs(root, ".route-container");
+      var btn = qs(root, ".toggle-route");
+      var list = qs(root, ".route-list");
+      var status = qs(root, ".route-status");
 
-      var rb = routeBoard && routeBoard[activeSide];
+      var rb = routeBoard && routeBoard[side];
       var usable = rb && !rb.error && rb.stops && rb.stops.length > 0;
       var markers = usable ? computeMarkers(trips, rb, now) : [];
 
-      setToggleStyle(btn, routeOpen, "🙈 ปิดจุดจอดและตำแหน่งรถ",
+      setToggleStyle(btn, routeOpen[side], "🙈 ปิดจุดจอดและตำแหน่งรถ",
         "🚏 ดูจุดจอดและตำแหน่งรถ" + (usable ? " (รถบนเส้นทาง " + markers.length + " คัน)" : ""));
-      wrap.style.display = routeOpen ? "block" : "none";
-      if (!routeOpen) return;
+      wrap.style.display = routeOpen[side] ? "block" : "none";
+      if (!routeOpen[side]) return;
 
       if (!rb) {
         status.textContent = routeBoardError ? "โหลดจุดจอดไม่สำเร็จ: " + routeBoardError
@@ -1122,19 +1006,20 @@
       var prevTop = list.scrollTop;
       list.innerHTML = h;
       var first = list.querySelector(".next-stop");
-      var leadKey = activeSide + "|" + (first ? first.textContent : "");
-      if (routeScrollPending) {
+      var leadKey = side + "|" + (first ? first.textContent : "");
+      var visible = root.offsetParent !== null;
+      if (routeScrollPending[side] && visible) {
         if (first) list.scrollTop = Math.max(0, first.offsetTop - 90);
-        routeScrollPending = false;
+        routeScrollPending[side] = false;
       } else {
         list.scrollTop = prevTop;
         // รถนำเลื่อนไปจุดใหม่ ให้รายการเลื่อนตามอย่างนุ่มนวล
-        if (first && leadKey !== routeLeadKey && routeLeadKey.indexOf(activeSide + "|") === 0) {
+        if (visible && first && leadKey !== routeLeadKey[side] && routeLeadKey[side]) {
           try { list.scrollTo({ top: Math.max(0, first.offsetTop - 90), behavior: "smooth" }); }
           catch (e) { list.scrollTop = Math.max(0, first.offsetTop - 90); }
         }
       }
-      routeLeadKey = leadKey;
+      routeLeadKey[side] = leadKey;
     }
 
     function refreshRouteBoard() {
@@ -1157,18 +1042,18 @@
       renderBoard();
     }
 
-    function toggleRouteView() {
-      routeOpen = !routeOpen;
-      routeScrollPending = routeOpen;
-      if (routeOpen && (!routeBoard || Date.now() - routeBoardAt > 60000)) {
+    function toggleRouteView(side) {
+      routeOpen[side] = !routeOpen[side];
+      routeScrollPending[side] = routeOpen[side];
+      if (routeOpen[side] && (!routeBoard || Date.now() - routeBoardAt > 60000)) {
         refreshRouteBoard();
       } else {
         renderBoard();
       }
     }
 
-    function toggleSidePast() {
-      pastOpen = !pastOpen;
+    function toggleSidePast(side) {
+      pastOpen[side] = !pastOpen[side];
       renderBoard();
     }
 
@@ -1176,15 +1061,25 @@
       var b = e.target.closest ? e.target.closest(".side-tab") : null;
       if (!b || b.dataset.side === activeSide) return;
       activeSide = b.dataset.side;
-      routeScrollPending = true;
-      pastOpen = false;
+      routeScrollPending[activeSide] = true;
+      pastOpen[activeSide] = false;
       try { localStorage.setItem(SIDE_KEY, activeSide); } catch (err) {}
       renderBoard();
     });
 
+    // จอกว้าง: คลิกหัวฝั่งเพื่อเลือกฝั่งที่ใช้ตรวจ GPS
+    $("boards").addEventListener("click", function (e) {
+      var h = e.target.closest ? e.target.closest(".side-head") : null;
+      if (!h || h.dataset.side === activeSide) return;
+      activeSide = h.dataset.side;
+      try { localStorage.setItem(SIDE_KEY, activeSide); } catch (err) {}
+      renderBoard();
+    });
+    window.addEventListener("resize", function () { updateActiveUi(); });
+
     // คำนวณสถานะใหม่จากเวลาเครื่องทุก 20 วินาที (ไม่เรียกเซิร์ฟเวอร์)
     setInterval(function () {
-      if (routeOpen && !routeBoardLoading && Date.now() - routeBoardAt > 120000) {
+      if (anyRouteOpen() && !routeBoardLoading && Date.now() - routeBoardAt > 120000) {
         refreshRouteBoard();
       } else {
         renderBoard();
@@ -1213,8 +1108,12 @@
         .withFailureHandler(function (err) {
           if (navigator.onLine === false) return; // ออฟไลน์: คงข้อมูลที่แสดงอยู่ไว้
           if (dayData) return;                    // มีข้อมูลเดิมแสดงอยู่แล้ว ไม่ต้องทับด้วยข้อความผิดพลาด
-          $("inservice-container").textContent = "โหลดตารางไม่สำเร็จ: " + errText(err);
-          $("dayStrip").textContent = "โหลดตารางไม่สำเร็จ";
+          SIDES.forEach(function (sd) {
+            var r = boardRoot(sd);
+            if (!r) return;
+            qs(r, ".inservice").textContent = "โหลดตารางไม่สำเร็จ: " + errText(err);
+            qs(r, ".day-strip").textContent = "โหลดตารางไม่สำเร็จ";
+          });
         })
         .getDaySchedule();
     }
@@ -1620,7 +1519,7 @@
 
         finish();
         renderBoard();
-        if (routeOpen) refreshRouteBoard();
+        if (anyRouteOpen()) refreshRouteBoard();
 
         // 3) บันทึกประวัติทีละแถว (หลังแสดงผลแล้ว ไม่ทำให้ผู้ใช้รอ)
         for (var j = 0; j < states.length; j++) {
