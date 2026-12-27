@@ -271,7 +271,10 @@
     .container { max-width: 560px; padding: 0; border-radius: 0; box-shadow: none; }
     .app-head { background: linear-gradient(135deg, #1d4ed8, #1e3a8a); color: #fff; padding: 16px 14px 14px; }
     .app-head h2 { color: #fff; margin: 0 0 4px; font-size: 1.45em; }
-    .app-head .current-time-banner { background: none; box-shadow: none; padding: 0; margin: 0 0 12px; font-size: 0.95em; font-weight: normal; opacity: 0.9; }
+    .head-row { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; margin: 0 0 12px; }
+    .refresh-btn { width: auto; padding: 7px 16px; font-size: 0.9em; background: rgba(255, 255, 255, 0.18); border: 1px solid rgba(255, 255, 255, 0.55); border-radius: 999px; }
+    .refresh-btn:hover { background: rgba(255, 255, 255, 0.3); }
+    .app-head .current-time-banner { background: none; box-shadow: none; padding: 0; margin: 0; font-size: 0.95em; font-weight: normal; opacity: 0.9; }
     .up-fold { background: #fff; color: #1e293b; border-radius: 999px; }
     .up-fold[open] { border-radius: 14px; }
     .up-fold summary { list-style: none; cursor: pointer; padding: 13px 18px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
@@ -350,8 +353,11 @@
   <div class="container">
     <header class="app-head">
       <h2>🚍 ค้นหาทะเบียน สาย 464</h2>
-      <div id="currentTimeBanner" class="current-time-banner">
-        🚍 เที่ยวรถปัจจุบัน (กำลังโหลด...)
+      <div class="head-row">
+        <div id="currentTimeBanner" class="current-time-banner">
+          🚍 เที่ยวรถปัจจุบัน (กำลังโหลด...)
+        </div>
+        <button id="refreshBtn" type="button" class="refresh-btn" onclick="refreshApp()">🔄 รีเฟรช</button>
       </div>
       <details class="up-fold" id="upFold">
         <summary>📸 อัปโหลดตารางเดินรถวันนี้</summary>
@@ -377,7 +383,7 @@
       <button type="button" class="side-tab" data-side="saraburi">ฝั่งสระบุรี<small>ออกจากสระบุรี</small></button>
     </div>
     <div class="boards" id="boards"></div>
-    <div class="board-note foot">* เวลาถึงเป็นค่าประมาณ อาจคลาดเคลื่อนตามการจราจรหรือสถานการณ์หน้างาน <span style="color:#94a3b8;">(เวอร์ชันหน้าเว็บ 16)</span></div>
+    <div class="board-note foot">* เวลาถึงเป็นค่าประมาณ อาจคลาดเคลื่อนตามการจราจรหรือสถานการณ์หน้างาน <span style="color:#94a3b8;">(เวอร์ชันหน้าเว็บ 17)</span></div>
 
     <!-- 📍 โซนตรวจสอบพิกัด GPS ตามเส้นทาง และ ETA -->
     <div class="gps-box">
@@ -1168,14 +1174,51 @@
       } catch (e) {}
     }
 
-    function loadLiveSchedule() {
+    // ---------- ปุ่มรีเฟรช: โหลดตาราง/จุดจอดใหม่ และเช็กเวอร์ชันแอป ----------
+    var refreshing = false;
+    var reloadOnUpdate = false;
+    if (navigator.serviceWorker) {
+      navigator.serviceWorker.addEventListener("controllerchange", function () {
+        if (reloadOnUpdate) location.reload();
+      });
+    }
+    function refreshApp() {
+      if (refreshing) return;
+      refreshing = true;
+      var btn = $("refreshBtn");
+      btn.disabled = true;
+      btn.textContent = "⏳ กำลังรีเฟรช...";
+      var startedAt = Date.now();
+      function finish(ok) {
+        var wait = Math.max(0, 700 - (Date.now() - startedAt));
+        setTimeout(function () {
+          refreshing = false;
+          btn.disabled = false;
+          btn.textContent = ok === false ? "⚠️ ลองอีกครั้ง" : "✅ เรียบร้อย";
+          setTimeout(function () { btn.textContent = "🔄 รีเฟรช"; }, 1800);
+        }, wait);
+      }
+      try {
+        if (navigator.serviceWorker) {
+          reloadOnUpdate = true;
+          navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update(); }).catch(function () {});
+          setTimeout(function () { reloadOnUpdate = false; }, 8000);
+        }
+      } catch (e) {}
+      if (routeBoard || anyRouteOpen()) refreshRouteBoard();
+      loadLiveSchedule(finish);
+    }
+
+    function loadLiveSchedule(done) {
       google.script.run
         .withSuccessHandler(function (res) {
           dayData = res || { suphan: [], saraburi: [] };
           try { localStorage.setItem(DAY_CACHE_KEY, JSON.stringify({ d: bkkDateText(), v: dayData })); } catch (e) {}
           renderBoard();
+          if (typeof done === "function") done(true);
         })
         .withFailureHandler(function (err) {
+          if (typeof done === "function") done(false);
           if (navigator.onLine === false) return; // ออฟไลน์: คงข้อมูลที่แสดงอยู่ไว้
           if (dayData) return;                    // มีข้อมูลเดิมแสดงอยู่แล้ว ไม่ต้องทับด้วยข้อความผิดพลาด
           SIDES.forEach(function (sd) {
@@ -1391,6 +1434,8 @@
     function logGpsToSheetAsync(state, target) {
       var g = state.gps, t = state.track, r = state.route;
       if (!g || !t || !t.success) return Promise.resolve();
+      var plateTxt = String(g.plate || "");
+      if (!/\d/.test(plateTxt) || /ไม่ระบุ|ไม่ทราบ|ไม่พบ/.test(plateTxt)) return Promise.resolve();
       var sideKey = activeSideFromTarget(target);
       return gsr("logGpsReading", {
         plate: g.plate, side: target.routeSide, gpsTime: g.time, lat: g.lat, lon: g.lon, speed: g.speed,
