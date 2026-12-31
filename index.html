@@ -13,8 +13,19 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <title>ค้นหาทะเบียน สาย 464</title>
   <style>
+    /* ฟอนต์ Noto Sans Thai เก็บไว้ในแอป (fonts/NotoSansThai.ttf) ถ้าไม่มีไฟล์ จะใช้ฟอนต์ของเครื่องแทนเหมือนเดิม */
+    @font-face {
+      font-family: 'Noto Sans Thai';
+      src: url('fonts/NotoSansThai.ttf') format('truetype'),
+           url('fonts/NotoSansThai-VariableFont_wdth%2Cwght.ttf') format('truetype');
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+    button, input, select, textarea, summary { font-family: inherit; }
     body {
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      font-variant-numeric: tabular-nums;
+      font-family: 'Noto Sans Thai', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
       background-color: #f0f4f8;
       margin: 0;
       padding: 15px;
@@ -383,7 +394,7 @@
       <button type="button" class="side-tab" data-side="saraburi">ฝั่งสระบุรี<small>ออกจากสระบุรี</small></button>
     </div>
     <div class="boards" id="boards"></div>
-    <div class="board-note foot">* เวลาถึงเป็นค่าประมาณ อาจคลาดเคลื่อนตามการจราจรหรือสถานการณ์หน้างาน <span style="color:#94a3b8;">(เวอร์ชันหน้าเว็บ 20)</span></div>
+    <div class="board-note foot">* เวลาถึงเป็นค่าประมาณ อาจคลาดเคลื่อนตามการจราจรหรือสถานการณ์หน้างาน <span style="color:#94a3b8;">(เวอร์ชันหน้าเว็บ 22)</span></div>
 
     <!-- 📍 โซนตรวจสอบพิกัด GPS ตามเส้นทาง และ ETA -->
     <div class="gps-box">
