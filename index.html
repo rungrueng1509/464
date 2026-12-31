@@ -287,6 +287,9 @@
     .refresh-btn { width: auto; padding: 7px 16px; font-size: 0.9em; background: rgba(255, 255, 255, 0.18); border: 1px solid rgba(255, 255, 255, 0.55); border-radius: 999px; }
     .refresh-btn:hover { background: rgba(255, 255, 255, 0.3); }
     .app-head .current-time-banner { background: none; box-shadow: none; padding: 0; margin: 0; font-size: 0.95em; font-weight: normal; opacity: 0.9; }
+    .sched-stamp { font-size: 0.85em; opacity: 0.9; margin: 0 0 10px; }
+    .sched-stamp:empty { display: none; }
+    .sched-stamp.old { opacity: 1; background: #fff7ed; color: #9a3412; border-radius: 10px; padding: 8px 10px; font-weight: 500; }
     .up-fold { background: #fff; color: #1e293b; border-radius: 999px; }
     .up-fold[open] { border-radius: 14px; }
     .up-fold summary { list-style: none; cursor: pointer; padding: 13px 18px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
@@ -371,6 +374,7 @@
         </div>
         <button id="refreshBtn" type="button" class="refresh-btn" onclick="refreshApp()">🔄 รีเฟรช</button>
       </div>
+      <div id="schedStamp" class="sched-stamp"></div>
       <details class="up-fold" id="upFold">
         <summary>📸 อัปโหลดตารางเดินรถวันนี้</summary>
         <div class="up-body">
@@ -395,7 +399,7 @@
       <button type="button" class="side-tab" data-side="saraburi">ฝั่งสระบุรี<small>ออกจากสระบุรี</small></button>
     </div>
     <div class="boards" id="boards"></div>
-    <div class="board-note foot">* เวลาถึงเป็นค่าประมาณ อาจคลาดเคลื่อนตามการจราจรหรือสถานการณ์หน้างาน <span style="color:#94a3b8;">(เวอร์ชันหน้าเว็บ 22.2)</span></div>
+    <div class="board-note foot">* เวลาถึงเป็นค่าประมาณ อาจคลาดเคลื่อนตามการจราจรหรือสถานการณ์หน้างาน <span style="color:#94a3b8;">(เวอร์ชันหน้าเว็บ 23)</span></div>
 
     <!-- 📍 โซนตรวจสอบพิกัด GPS ตามเส้นทาง และ ETA -->
     <div class="gps-box">
@@ -894,7 +898,25 @@
       });
     }
 
+    // บรรทัด "อัปโหลดตารางล่าสุด" ใต้ชื่อแอป: ถ้าไม่ใช่ของวันนี้ แสดงเตือนเป็นแถบสีส้ม
+    function renderSchedStamp() {
+      var el = $("schedStamp");
+      if (!el) return;
+      var u = dayData && dayData.updatedAt ? String(dayData.updatedAt) : "";
+      var m = u.match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})/);
+      if (!m) { el.textContent = ""; el.className = "sched-stamp"; return; }
+      var dateTxt = m[3] + "/" + m[2] + "/" + m[1];
+      if (m[1] + "-" + m[2] + "-" + m[3] === bkkDateIso()) {
+        el.className = "sched-stamp";
+        el.textContent = "📅 อัปโหลดตารางล่าสุด วันนี้ " + m[4] + " น.";
+      } else {
+        el.className = "sched-stamp old";
+        el.textContent = "⚠️ วันนี้ยังไม่ได้อัปโหลดตาราง ตารางที่แสดงเป็นของวันที่ " + dateTxt + " (" + m[4] + " น.) เบอร์รถอาจไม่ตรง";
+      }
+    }
+
     function renderBoard() {
+      renderSchedStamp();
       updateActiveUi();
       SIDES.forEach(renderSideBoard);
     }
@@ -1315,12 +1337,24 @@
       setStatus(statusDiv, "#2563eb", "⏳ กำลังเตรียมรูปภาพ (" + files.length + " รูป)...");
 
       var finished = false;
+      var waiting = false;
       var started = Date.now();
       var timer = setInterval(function () {
-        if (finished) return;
+        if (finished || waiting) return;
         var s = Math.round((Date.now() - started) / 1000);
         setStatus(statusDiv, "#2563eb", "⏳ กำลังให้ AI ประมวลผล... " + s + " วินาที");
       }, 1000);
+
+      var watchdog = null;
+      function armWatchdog() {
+        clearTimeout(watchdog);
+        watchdog = setTimeout(function () {
+          if (finished) return;
+          end();
+          setStatus(statusDiv, "#b45309", "⚠️ ใช้เวลานานผิดปกติ ตารางอาจอัปเดตแล้ว กำลังโหลดข้อมูลล่าสุด หากยังไม่ถูกต้องให้กดอัปเดตอีกครั้ง");
+          loadLiveSchedule();
+        }, SCHEDULE_WATCHDOG_MS);
+      }
 
       function end() {
         finished = true;
@@ -1329,34 +1363,75 @@
         scheduleBusy = false;
         setBusy(btn, false);
       }
+      armWatchdog();
 
-      var watchdog = setTimeout(function () {
-        if (finished) return;
-        end();
-        setStatus(statusDiv, "#b45309", "⚠️ ใช้เวลานานผิดปกติ ตารางอาจอัปเดตแล้ว กำลังโหลดข้อมูลล่าสุด หากยังไม่ถูกต้องให้กดอัปเดตอีกครั้ง");
-        loadLiveSchedule();
-      }, SCHEDULE_WATCHDOG_MS);
+      // AI (Groq) ติดข้อจำกัดต่อนาที (429): รอตามเวลาที่ระบบแจ้งแล้วส่งใหม่เอง
+      // ถ้าคำขอใหญ่เกินกว่าที่ AI รับได้ในครั้งเดียว (413 หรือขอโทเคนมากกว่าเพดาน) การรอไม่ช่วย
+      // จึงย่อรูปลงทีละขั้นแล้วส่งใหม่เอง (ตารางเดิมไม่ถูกแตะจนกว่าจะอ่านสำเร็จ)
+      var IMG_SIZES = [1800, 1300, 900];
+      var imgSizeIdx = 0;
+      async function processWithRetry(images) {
+        var res = null;
+        for (var attempt = 0; attempt < 6; attempt++) {
+          try {
+            res = await gsr("processScheduleImages", images);
+          } catch (err) {
+            res = { success: false, error: errText(err) };
+          }
+          if (finished) return undefined;
+          if (res && res.success) return res;
+          var msg = res && res.error ? String(res.error) : "";
+
+          if (isScheduleOverLimit(msg)) {
+            if (imgSizeIdx >= IMG_SIZES.length - 1) return res;
+            imgSizeIdx++;
+            setStatus(statusDiv, "#b45309", "⏳ รูปมีข้อมูลมากเกินกว่าที่ AI รับได้ในครั้งเดียว กำลังย่อรูปเป็น " + IMG_SIZES[imgSizeIdx] + " พิกเซล แล้วส่งใหม่อัตโนมัติ");
+            try {
+              images = await Promise.all(files.map(function (f) { return prepareImage(f, IMG_SIZES[imgSizeIdx]); }));
+            } catch (e2) { return res; }
+            if (finished) return undefined;
+            continue;
+          }
+
+          if (!isScheduleRateLimit(msg) || attempt === 5) return res;
+
+          var m = msg.match(/try again in ([\d.]+)\s*(ms|s)/i);
+          var wait = m ? (m[2].toLowerCase() === "ms" ? parseFloat(m[1]) / 1000 : parseFloat(m[1])) : 20;
+          wait = Math.min(Math.ceil(wait) + 3, 45);
+          waiting = true;
+          clearTimeout(watchdog);
+          for (var sec = wait; sec > 0; sec--) {
+            if (finished) return undefined;
+            setStatus(statusDiv, "#b45309", "⏳ AI รับคำขอได้จำกัดต่อนาที รออีก " + sec + " วินาที แล้วส่งใหม่อัตโนมัติ (ครั้งที่ " + (attempt + 2) + ")");
+            await sleep(1000);
+          }
+          waiting = false;
+          armWatchdog();
+        }
+        return res;
+      }
 
       Promise.all(files.map(function (f) { return prepareImage(f, 1800); }))
         .then(function (images) {
+          if (finished) return undefined;
+          return processWithRetry(images);
+        })
+        .then(function (result) {
           if (finished) return;
-          google.script.run
-            .withSuccessHandler(function (result) {
-              if (finished) return;
-              end();
-              if (result && result.success) {
-                setStatus(statusDiv, "green", "✅ " + result.message);
-                loadLiveSchedule();
-              } else {
-                setStatus(statusDiv, "red", "❌ ผิดพลาด: " + ((result && result.error) || "ไม่ทราบสาเหตุ"));
-              }
-            })
-            .withFailureHandler(function (err) {
-              if (finished) return;
-              end();
-              setStatus(statusDiv, "red", "❌ เกิดข้อผิดพลาด: " + errText(err));
-            })
-            .processScheduleImages(images);
+          end();
+          if (result && result.success) {
+            setStatus(statusDiv, "green", "✅ " + result.message);
+            loadLiveSchedule(null, true);
+            return;
+          }
+          var msg = (result && result.error) ? String(result.error) : "";
+          if (isScheduleTooLarge(msg)) {
+            setStatus(statusDiv, "#b45309", "⚠️ รูปมีข้อมูลมากเกินกว่าที่ AI รับได้ในครั้งเดียว ลองลดจำนวนรูปหรือส่งทีละรูป แล้วกดอัปเดตตารางใหม่ (ตารางเดิมยังไม่ถูกเปลี่ยน)");
+          } else if (isScheduleRateLimit(msg)) {
+            setStatus(statusDiv, "#b45309", "⚠️ ตอนนี้มีคำขอไปที่ AI มากเกินไป กรุณารอสักครู่ (ประมาณ 1 นาที) แล้วกดอัปเดตตารางใหม่อีกครั้ง (ตารางเดิมยังไม่ถูกเปลี่ยน)");
+          } else {
+            setStatus(statusDiv, "red", "❌ ผิดพลาด: " + (msg || "ไม่ทราบสาเหตุ"));
+          }
         })
         .catch(function (err) {
           if (finished) return;
@@ -1364,6 +1439,15 @@
           setStatus(statusDiv, "red", "❌ " + errText(err));
         });
     }
+
+    function isScheduleRateLimit(msg) { return /\b429\b|rate[ _]?limit|tokens per|try again in|\bTPM\b|\bRPM\b/i.test(String(msg || "")); }
+    // เพดานโทเคนต่อคำขอ: "Limit 6000 ... Requested 9000" ถ้าขอมากกว่าเพดานแปลว่ารอแล้วก็ไม่ผ่าน ต้องลดขนาดคำขอ
+    function isScheduleOverLimit(msg) {
+      if (isScheduleTooLarge(msg)) return true;
+      var m = String(msg || "").match(/Limit\s+(\d+)[\s\S]*?Requested\s+(\d+)/i);
+      return !!(m && Number(m[2]) > Number(m[1]));
+    }
+    function isScheduleTooLarge(msg) { return /request too large|\b413\b|payload too large/i.test(String(msg || "")); }
 
     // ===================== ตรวจสอบภาพ GPS: ตำแหน่งตามเส้นทาง + ETA =====================
     var gpsRequestId = 0;
