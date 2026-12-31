@@ -1,7 +1,7 @@
 // Service worker: แคชตัวแอป (หน้า/สคริปต์/ไอคอน) ให้เปิดได้ทันทีและใช้ออฟไลน์ได้
 // ข้อมูลจริงจาก Apps Script (POST) ไม่ถูกแคชที่นี่ เพื่อให้ตารางและ GPS สดเสมอ
 // เมื่อแก้ไฟล์ในแอป ให้เปลี่ยนเลขเวอร์ชันด้านล่าง เครื่องที่ติดตั้งแล้วจะอัปเดตเอง
-var CACHE = "bus464-shell-v21";
+var CACHE = "bus464-shell-v23";
 var SHELL = [
   "./",
   "index.html",
@@ -15,7 +15,13 @@ var SHELL = [
 self.addEventListener("install", function (e) {
   e.waitUntil(
     caches.open(CACHE)
-      .then(function (c) { return c.addAll(SHELL); })
+      .then(function (c) {
+        // ฟอนต์เก็บแยก: ถ้ายังไม่มีไฟล์ในเซิร์ฟเวอร์ ต้องไม่ทำให้การติดตั้งแอปล้มเหลว
+        return c.addAll(SHELL).then(function () { return Promise.all([
+          c.add("fonts/NotoSansThai.ttf").catch(function () {}),
+          c.add("fonts/NotoSansThai-VariableFont_wdth%2Cwght.ttf").catch(function () {})
+        ]); });
+      })
       .then(function () { return self.skipWaiting(); })
   );
 });
